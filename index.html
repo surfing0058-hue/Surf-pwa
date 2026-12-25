@@ -1,4 +1,3 @@
-<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -49,14 +48,20 @@
       cursor: pointer;
       backdrop-filter: blur(8px);
       transition: transform 0.15s ease;
+      position: relative;
     }
     .card:active { transform: scale(0.97); }
     .card-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 4px; }
     .sub { font-size: 11px; color: #7dd3fc; }
-    .bias-tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; }
+    
+    .tags { display: flex; gap: 4px; }
+    .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; }
+    .tag-bias { }
     .bias-offshore { background: rgba(34, 197, 94, 0.25); color: #86efac; }
     .bias-onshore { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
     .bias-sideshore { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+    
+    .tag-best { background: rgba(234, 179, 8, 0.3); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.5); }
 
     .name { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
     .wave { font-size: 28px; font-weight: 800; line-height: 1.1; margin-bottom: 2px; }
@@ -120,10 +125,21 @@
     "use strict";
 
     const locations = Object.freeze([
-      { id: "yangyang", name: "양양", sub: "강원도", lat: 38.0312, lon: 128.6238, beachAngle: 70 },
-      { id: "donghae", name: "동해", sub: "동해안", lat: 37.5247, lon: 129.1142, beachAngle: 90 },
-      { id: "songjeong", name: "송정", sub: "부산", lat: 35.1785, lon: 129.1996, beachAngle: 135 },
-      { id: "jungmun", name: "중문", sub: "제주도", lat: 33.2463, lon: 126.4239, beachAngle: 180 }
+      { id: "mulchi", name: "물치", sub: "강원 양양", lat: 38.1064, lon: 128.6181, beachAngle: 70 },
+      { id: "seorak", name: "설악", sub: "강원 양양", lat: 38.1342, lon: 128.6091, beachAngle: 70 },
+      { id: "gisamun", name: "기사문", sub: "강원 양양", lat: 38.0772, lon: 128.6190, beachAngle: 70 },
+      { id: "ingu", name: "인구", sub: "강원 양양", lat: 38.0163, lon: 128.6277, beachAngle: 70 },
+      { id: "namae3", name: "남애3리", sub: "강원 양양", lat: 37.9945, lon: 128.6368, beachAngle: 70 },
+      { id: "geunjin", name: "금진", sub: "강원 강릉", lat: 37.6698, lon: 128.9837, beachAngle: 90 },
+      { id: "yeongjin", name: "영진", sub: "강원 강릉", lat: 37.8354, lon: 128.8752, beachAngle: 90 },
+      { id: "daejin", name: "대진", sub: "강원 동해", lat: 37.4764, lon: 129.1356, beachAngle: 90 },
+      { id: "bujeong", name: "부흥", sub: "경북 영덕", lat: 36.5742, lon: 129.3900, beachAngle: 90 },
+      { id: "sinhangman", name: "신항만", sub: "경북 포항", lat: 36.1130, lon: 129.4140, beachAngle: 110 },
+      { id: "wolpo", name: "월포", sub: "경북 포항", lat: 36.1924, lon: 129.3563, beachAngle: 110 },
+      { id: "nasa", name: "나사", sub: "울산", lat: 35.3901, lon: 129.3214, beachAngle: 135 },
+      { id: "jinha", name: "진하", sub: "울산", lat: 35.4542, lon: 129.3475, beachAngle: 135 },
+      { id: "dadaepo", name: "다대포", sub: "부산", lat: 35.0478, lon: 128.9660, beachAngle: 180 },
+      { id: "mallipo", name: "만리포", sub: "충남 태안", lat: 36.8016, lon: 126.1385, beachAngle: 270 }
     ]);
 
     function safeNumber(val, digits = 1) {
@@ -141,11 +157,11 @@
     }
 
     function getWindBias(windDeg, beachAngle) {
-      if (windDeg == null) return { label: "-", css: "" };
+      if (windDeg == null) return { score: 0, label: "-", css: "" };
       let diff = Math.abs((((windDeg - beachAngle) % 360) + 540) % 360 - 180);
-      if (diff <= 50) return { label: "Offshore", css: "bias-offshore" };
-      if (diff >= 130) return { label: "Onshore", css: "bias-onshore" };
-      return { label: "Sideshore", css: "bias-sideshore" };
+      if (diff <= 50) return { score: 50, label: "Offshore", css: "bias-offshore" };
+      if (diff >= 130) return { score: 0, label: "Onshore", css: "bias-onshore" };
+      return { score: 10, label: "Sideshore", css: "bias-sideshore" };
     }
 
     function getTideEstimate(lon, hoursToAdd = 0) {
@@ -157,6 +173,11 @@
       if (cyclePos < 0.5) return "썰물";
       if (cyclePos < 0.75) return "간조";
       return "밀물";
+    }
+
+    function calculateScore(wave, period, windBiasScore) {
+      if (wave === "-" || period === "-") return -1;
+      return (Number(wave) * 10) + (Number(period) * 2) + windBiasScore;
     }
 
     function el(tag, className, text) {
@@ -183,6 +204,9 @@
       const container = document.getElementById("cards");
       container.replaceChildren();
 
+      let bestScore = -1;
+      let bestId = null;
+
       const results = await Promise.all(locations.map(async (loc) => {
         try {
           const [mRes, wRes] = await Promise.all([
@@ -190,27 +214,47 @@
             fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`)
           ]);
           const compass = degToCompass(wRes.current?.wind_direction_10m);
+          const windBias = getWindBias(compass.deg, loc.beachAngle);
+          
+          const waveVal = safeNumber(mRes.current?.wave_height, 1);
+          const perVal = safeNumber(mRes.current?.wave_period, 1);
+          const score = calculateScore(waveVal, perVal, windBias.score);
+
           return {
             ...loc,
-            wave: safeNumber(mRes.current?.wave_height, 1),
-            period: safeNumber(mRes.current?.wave_period, 1),
+            wave: waveVal,
+            period: perVal,
             temp: safeNumber(mRes.current?.sea_surface_temperature, 1),
             wind: safeNumber(wRes.current?.wind_speed_10m, 1),
-            bias: getWindBias(compass.deg, loc.beachAngle),
+            bias: windBias,
             compass: `${compass.arr} ${compass.label}`,
-            tide: getTideEstimate(loc.lon)
+            tide: getTideEstimate(loc.lon),
+            score: score
           };
         } catch {
-          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { label: "-", css: "" }, compass: "-", tide: "-" };
+          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { score: 0, label: "-", css: "" }, compass: "-", tide: "-", score: -1 };
         }
       }));
+
+      // 최고 점수 스팟 찾기
+      results.forEach(item => {
+        if (item.score > bestScore) {
+          bestScore = item.score;
+          bestId = item.id;
+        }
+      });
 
       results.forEach((item) => {
         const card = el("div", "card");
         const header = el("div", "card-header");
         header.appendChild(el("div", "sub", item.sub));
-        const badge = el("span", `bias-tag ${item.bias.css}`, item.bias.label);
-        header.appendChild(badge);
+        
+        const tags = el("div", "tags");
+        if (item.id === bestId && item.score > 0) {
+          tags.appendChild(el("span", "tag tag-best", "★ BEST"));
+        }
+        tags.appendChild(el("span", `tag tag-bias ${item.bias.css}`, item.bias.label));
+        header.appendChild(tags);
 
         const metaList = el("div", "meta-list");
         metaList.appendChild(elDetail("수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
