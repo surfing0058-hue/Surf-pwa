@@ -7,7 +7,7 @@
   "theme_color": "#0f2027",
   "icons": [
     {
-      "src": "./surf.jpeg",
+      "src": "./Surf.jpeg",
       "sizes": "512x512",
       "type": "image/jpeg"
     }
