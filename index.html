@@ -144,7 +144,7 @@
     <div class="best-meta">
       <span>수온: <strong id="bestTemp">-</strong></span>
       <span>조석: <strong id="bestTide">-</strong></span>
-      <span>파향: <strong id="bestWaveDir">-</strong></span>
+      <span>바람: <strong id="bestWind">-</strong></span>
     </div>
   </div>
 
@@ -170,7 +170,7 @@
       </div>
       <table>
         <thead>
-          <tr><th>시간</th><th>파고</th><th>파향</th><th>주기</th><th>바람</th></tr>
+          <tr><th>시간</th><th>파고</th><th>파향</th><th>주기</th><th>풍속</th><th>풍향</th></tr>
         </thead>
         <tbody id="hourlyBody"></tbody>
       </table>
@@ -289,11 +289,10 @@
       cachedResults = await Promise.all(locations.map(async (loc) => {
         try {
           const [mRes, wRes] = await Promise.all([
-            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,sea_surface_temperature,wave_direction`),
+            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,sea_surface_temperature`),
             fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`)
           ]);
           const compass = degToCompass(wRes.current?.wind_direction_10m);
-          const waveCompass = degToCompass(mRes.current?.wave_direction);
           const windBias = getWindBias(compass.deg, loc.beachAngle);
           
           const waveVal = safeNumber(mRes.current?.wave_height, 1);
@@ -307,14 +306,13 @@
             period: perVal,
             temp: safeNumber(mRes.current?.sea_surface_temperature, 1),
             wind: windVal,
-            windCompassIcon: compass.arr,
-            waveCompassIcon: waveCompass.arr,
             bias: windBias,
+            compassIcon: compass.arr,
             tide: getTideEstimate(loc.lon),
             score: score
           };
         } catch {
-          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", windCompassIcon: "-", waveCompassIcon: "-", bias: { score: 0, label: "-", css: "" }, tide: "-", score: -1 };
+          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { score: 0, label: "-", css: "" }, compassIcon: "-", tide: "-", score: -1 };
         }
       }));
 
@@ -347,7 +345,7 @@
       document.getElementById("bestWave").textContent = `${overallBestSpot.wave}m`;
       document.getElementById("bestTemp").textContent = overallBestSpot.temp !== "-" ? `${overallBestSpot.temp}℃` : "-";
       document.getElementById("bestTide").textContent = overallBestSpot.tide;
-      document.getElementById("bestWaveDir").textContent = overallBestSpot.waveCompassIcon !== "-" ? `${overallBestSpot.waveCompassIcon}` : "-";
+      document.getElementById("bestWind").textContent = overallBestSpot.wind !== "-" ? `${overallBestSpot.wind}m/s (${overallBestSpot.compassIcon})` : "-";
 
       banner.onclick = () => openHourly(overallBestSpot);
       banner.style.display = "block";
@@ -408,9 +406,9 @@
         header.appendChild(tagsAndFav);
 
         const metaList = el("div", "meta-list");
-        metaList.appendChild(elDetail("파향", item.waveCompassIcon !== "-" ? `${item.waveCompassIcon}` : "-"));
+        metaList.appendChild(elDetail("수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
         metaList.appendChild(elDetail("조석", item.tide));
-        metaList.appendChild(elDetail("바람", item.wind !== "-" ? `${item.wind}m/s (${item.windCompassIcon})` : "-"));
+        metaList.appendChild(elDetail("바람", item.wind !== "-" ? `${item.wind}m/s (${item.compassIcon})` : "-"));
 
         card.append(
           header,
@@ -443,7 +441,7 @@
       cachedResults.forEach(item => {
         const iconHtml = `
           <div style="background: #38bdf8; color: #0f2027; font-weight: bold; border-radius: 999px; padding: 4px 8px; font-size: 11px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid #fff;">
-            ${item.name} ${item.wave}m ${item.waveCompassIcon}
+            ${item.name} ${item.wave}m
           </div>
         `;
 
@@ -461,8 +459,8 @@
         popupContent.innerHTML = `
           <div class="map-popup-title">${item.sub} ${item.name}</div>
           <div class="map-popup-meta">
-            파고: ${item.wave}m | 파향: ${item.waveCompassIcon}<br>
-            바람: ${item.wind}m/s (${item.windCompassIcon}) | ${item.bias.label}
+            파고: ${item.wave}m | 주기: ${item.period}s<br>
+            바람: ${item.wind}m/s (${item.compassIcon}) | ${item.bias.label}
           </div>
         `;
 
@@ -480,7 +478,7 @@
 
       const loadingRow = el("tr");
       const loadingCell = el("td", "", "불러오는 중...");
-      loadingCell.colSpan = 5;
+      loadingCell.colSpan = 6;
       loadingRow.appendChild(loadingCell);
       tbody.appendChild(loadingRow);
 
@@ -489,14 +487,15 @@
       try {
         const [mRes, wRes] = await Promise.all([
           fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&hourly=wave_height,wave_period,wave_direction&timezone=Asia%2FSeoul&forecast_days=2`),
-          fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&hourly=wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=2`)
+          fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=2`)
         ]);
 
         const times = Array.isArray(mRes.hourly?.time) ? mRes.hourly.time : [];
         const waves = Array.isArray(mRes.hourly?.wave_height) ? mRes.hourly.wave_height : [];
-        const periods = Array.isArray(mRes.hourly?.wave_period) ? mRes.hourly.wave_period : [];
         const waveDirs = Array.isArray(mRes.hourly?.wave_direction) ? mRes.hourly.wave_direction : [];
+        const periods = Array.isArray(mRes.hourly?.wave_period) ? mRes.hourly.wave_period : [];
         const winds = Array.isArray(wRes.hourly?.wind_speed_10m) ? wRes.hourly.wind_speed_10m : [];
+        const dirs = Array.isArray(wRes.hourly?.wind_direction_10m) ? wRes.hourly.wind_direction_10m : [];
 
         const now = new Date();
         tbody.replaceChildren();
@@ -518,7 +517,8 @@
             waveCell,
             el("td", "", waveDirs[i] != null ? degToCompass(waveDirs[i]).arr : "-"),
             el("td", "", periods[i] != null ? `${safeNumber(periods[i], 1)}s` : "-"),
-            el("td", "wind-cell", winds[i] != null ? `${safeNumber(winds[i], 1)}m/s` : "-")
+            el("td", "wind-cell", winds[i] != null ? `${safeNumber(winds[i], 1)}m/s` : "-"),
+            el("td", "wind-cell", dirs[i] != null ? degToCompass(dirs[i]).arr : "-")
           );
           tbody.appendChild(row);
           count++;
@@ -527,7 +527,7 @@
         if (count === 0) {
           const emptyRow = el("tr");
           const emptyCell = el("td", "", "데이터 없음");
-          emptyCell.colSpan = 5;
+          emptyCell.colSpan = 6;
           emptyRow.appendChild(emptyCell);
           tbody.appendChild(emptyRow);
         }
@@ -535,7 +535,7 @@
         tbody.replaceChildren();
         const errRow = el("tr");
         const errCell = el("td", "", "정보를 불러오지 못했습니다.");
-        errCell.colSpan = 5;
+        errCell.colSpan = 6;
         errRow.appendChild(errCell);
         tbody.appendChild(errRow);
       }
