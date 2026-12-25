@@ -23,7 +23,6 @@
     header h1 { font-size: 20px; font-weight: 700; }
     header span { font-size: 12px; opacity: 0.7; }
 
-    /* 유튜브 영상 컨테이너 */
     .video-container {
       width: 100%;
       height: 0;
@@ -54,12 +53,19 @@
       transition: transform 0.15s ease;
     }
     .card:active { transform: scale(0.97); }
-    .sub { font-size: 11px; color: #7dd3fc; margin-bottom: 2px; }
-    .name { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
-    .wave { font-size: 28px; font-weight: 800; line-height: 1.1; }
+    .card-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 4px; }
+    .sub { font-size: 11px; color: #7dd3fc; }
+    .bias-tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; }
+    .bias-offshore { background: rgba(34, 197, 94, 0.25); color: #86efac; }
+    .bias-onshore { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+    .bias-sideshore { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+
+    .name { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    .wave { font-size: 28px; font-weight: 800; line-height: 1.1; margin-bottom: 2px; }
     .label { font-size: 11px; opacity: 0.65; margin-bottom: 10px; }
-    .detail { font-size: 12px; margin-top: 4px; color: #e0f2fe; }
-    .wind { color: #fde68a; }
+    .meta-list { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
+    .detail { display: flex; justify-content: space-between; font-size: 12px; color: #e0f2fe; }
+    .detail span.val { font-weight: 600; color: #fff; }
 
     .modal-bg {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65);
@@ -90,7 +96,6 @@
     <span id="updated">불러오는 중...</span>
   </header>
 
-  <!-- 송정 해변 실시간 유튜브 영상 -->
   <div class="video-container">
     <iframe 
       src="https://www.youtube.com/embed/NBZdNZYF1gI?autoplay=1&mute=1&loop=1&playlist=NBZdNZYF1gI" 
@@ -121,10 +126,10 @@
     "use strict";
 
     const locations = Object.freeze([
-      { id: "yangyang", name: "양양", sub: "강원도", lat: 38.0312, lon: 128.6238 },
-      { id: "donghae", name: "동해", sub: "동해안", lat: 37.5247, lon: 129.1142 },
-      { id: "songjeong", name: "송정", sub: "부산", lat: 35.1785, lon: 129.1996 },
-      { id: "jungmun", name: "중문", sub: "제주도", lat: 33.2463, lon: 126.4239 }
+      { id: "yangyang", name: "양양", sub: "강원도", lat: 38.0312, lon: 128.6238, beachAngle: 70 },
+      { id: "donghae", name: "동해", sub: "동해안", lat: 37.5247, lon: 129.1142, beachAngle: 90 },
+      { id: "songjeong", name: "송정", sub: "부산", lat: 35.1785, lon: 129.1996, beachAngle: 135 },
+      { id: "jungmun", name: "중문", sub: "제주도", lat: 33.2463, lon: 126.4239, beachAngle: 180 }
     ]);
 
     function safeNumber(val, digits = 1) {
@@ -134,11 +139,30 @@
 
     function degToCompass(deg) {
       const n = Number(deg);
-      if (deg == null || !Number.isFinite(n)) return "-";
+      if (deg == null || !Number.isFinite(n)) return { label: "-", arr: "", deg: null };
       const dirs = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
       const arrows = ["↓", "↙", "←", "↖", "↑", "↗", "→", "↘"];
       const idx = Math.round((((n % 360) + 360) % 360) / 45) % 8;
-      return `${arrows[idx]} ${dirs[idx]}`;
+      return { label: dirs[idx], arr: arrows[idx], deg: n };
+    }
+
+    function getWindBias(windDeg, beachAngle) {
+      if (windDeg == null) return { label: "-", css: "" };
+      let diff = Math.abs((((windDeg - beachAngle) % 360) + 540) % 360 - 180);
+      if (diff <= 50) return { label: "Offshore", css: "bias-offshore" };
+      if (diff >= 130) return { label: "Onshore", css: "bias-onshore" };
+      return { label: "Sideshore", css: "bias-sideshore" };
+    }
+
+    function getTideEstimate(lon, hoursToAdd = 0) {
+      const now = new Date();
+      now.setUTCHours(now.getUTCHours() + hoursToAdd);
+      const totalMinutes = now.getUTCHours() * 60 + now.getUTCMinutes() + Math.round(lon * 4);
+      const cyclePos = (totalMinutes % 745) / 745;
+      if (cyclePos < 0.25) return "만조";
+      if (cyclePos < 0.5) return "썰물";
+      if (cyclePos < 0.75) return "간조";
+      return "밀물";
     }
 
     function el(tag, className, text) {
@@ -161,30 +185,42 @@
       const results = await Promise.all(locations.map(async (loc) => {
         try {
           const [mRes, wRes] = await Promise.all([
-            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period`),
+            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,water_temperature_surface`),
             fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`)
           ]);
+          const compass = degToCompass(wRes.current?.wind_direction_10m);
           return {
             ...loc,
             wave: safeNumber(mRes.current?.wave_height, 1),
             period: safeNumber(mRes.current?.wave_period, 1),
+            temp: safeNumber(mRes.current?.water_temperature_surface, 1),
             wind: safeNumber(wRes.current?.wind_speed_10m, 1),
-            dir: degToCompass(wRes.current?.wind_direction_10m)
+            bias: getWindBias(compass.deg, loc.beachAngle),
+            compass: `${compass.arr} ${compass.label}`,
+            tide: getTideEstimate(loc.lon)
           };
         } catch {
-          return { ...loc, wave: "-", period: "-", wind: "-", dir: "-" };
+          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { label: "-", css: "" }, compass: "-", tide: "-" };
         }
       }));
 
       results.forEach((item) => {
         const card = el("div", "card");
+        const header = el("div", "card-header");
+        header.appendChild(el("div", "sub", item.sub));
+        header.appendChild(el("span", `bias-tag ${item.bias.css}`, item.bias.label));
+
+        const metaList = el("div", "meta-list");
+        metaList.appendChild(el("div", "detail", "수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
+        metaList.appendChild(el("div", "detail", "조석", item.tide));
+        metaList.appendChild(el("div", "detail", "바람", item.wind !== "-" ? `${item.wind}m/s (${item.compass})` : "-"));
+
         card.append(
-          el("div", "sub", item.sub),
+          header,
           el("div", "name", item.name),
           el("div", "wave", `${item.wave}m`),
           el("div", "label", "파고"),
-          el("div", "detail", `주기 ${item.period}s`),
-          el("div", "detail wind", `바람 ${item.wind}m/s (${item.dir})`)
+          metaList
         );
         card.addEventListener("click", () => openHourly(item));
         container.appendChild(card);
@@ -241,7 +277,7 @@
             waveCell,
             el("td", "", periods[i] != null ? `${safeNumber(periods[i], 1)}s` : "-"),
             el("td", "wind-cell", winds[i] != null ? `${safeNumber(winds[i], 1)}m/s` : "-"),
-            el("td", "dir-cell", degToCompass(dirs[i]))
+            el("td", "dir-cell", degToCompass(dirs[i]).label)
           );
           tbody.appendChild(row);
           count++;
