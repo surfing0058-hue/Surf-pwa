@@ -208,7 +208,8 @@
         const card = el("div", "card");
         const header = el("div", "card-header");
         header.appendChild(el("div", "sub", item.sub));
-        header.appendChild(el("span", `bias-tag ${item.bias.css}`, item.bias.label));
+        const badge = el("span", `bias-tag ${item.bias.css}`, item.bias.label);
+        header.appendChild(badge);
 
         const metaList = el("div", "meta-list");
         metaList.appendChild(el("div", "detail", "수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
