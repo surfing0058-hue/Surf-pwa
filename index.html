@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!DOCTYPEhtml>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -170,7 +170,7 @@
       </div>
       <table>
         <thead>
-          <tr><th>시간</th><th>파고</th><th>파향</th><th>주기</th><th>풍속</th><th>풍향</th></tr>
+          <tr><th>시간</th><th>파고</th><th>주기</th><th>풍속</th><th>풍향</th><th>파향</th></tr>
         </thead>
         <tbody id="hourlyBody"></tbody>
       </table>
@@ -219,11 +219,15 @@
     }
 
     function getWindBias(windDeg, beachAngle) {
-      if (windDeg == null) return { score: 0, label: "-", css: "" };
-      let diff = Math.abs((((windDeg - beachAngle) % 360) + 540) % 360 - 180);
-      if (diff <= 50) return { score: 50, label: "Offshore", css: "bias-offshore" };
-      if (diff >= 130) return { score: -20, label: "Onshore", css: "bias-onshore" };
-      return { score: 10, label: "Sideshore", css: "bias-sideshore" };
+      if (windDeg == null || !Number.isFinite(windDeg)) return { score: 0, label: "-", css: "" };
+      const radDiff = ((windDeg - beachAngle) * Math.PI) / 180;
+      const cosDiff = Math.cos(radDiff);
+      const diff = Math.abs((((windDeg - beachAngle) % 360) + 540) % 360 - 180);
+      const score = Math.round(cosDiff * 50);
+
+      if (diff <= 50) return { score: score, label: "Offshore", css: "bias-offshore" };
+      if (diff >= 130) return { score: score, label: "Onshore", css: "bias-onshore" };
+      return { score: score, label: "Sideshore", css: "bias-sideshore" };
     }
 
     function getTideEstimate(lon, hoursToAdd = 0) {
@@ -237,13 +241,26 @@
       return "밀물";
     }
 
-    function calculateScore(wave, period, windBiasScore, windSpeed) {
-      if (wave === "-" || period === "-") return -1;
-      let score = (Number(wave) * 10) + (Number(period) * 2) + windBiasScore;
-      if (windBiasScore < 0 && Number(windSpeed) > 7) {
-        score -= 15;
+    function calculateScore(wave, period, windDeg, beachAngle, windSpeed) {
+      if (wave === "-" || period === "-" || windDeg == null || !Number.isFinite(windDeg)) {
+        return -1;
       }
-      return score;
+      
+      const waveScore = Number(wave) * 10;
+      const periodScore = Number(windSpeed > 0 ? period : 0) * 2;
+      
+      const radDiff = ((windDeg - beachAngle) * Math.PI) / 180;
+      const cosDiff = Math.cos(radDiff); 
+      
+      let windScore = Math.round(cosDiff * 50);
+      
+      if (cosDiff < 0 && Number(windSpeed) > 5) {
+        const onshorePenalty = Math.abs(cosDiff) * (Number(windSpeed) - 5) * 5;
+        windScore -= Math.round(onshorePenalty);
+      }
+      
+      let finalScore = Math.round(waveScore + periodScore + windScore);
+      return Math.max(0, finalScore);
     }
 
     function getFavorites() {
@@ -289,16 +306,17 @@
       cachedResults = await Promise.all(locations.map(async (loc) => {
         try {
           const [mRes, wRes] = await Promise.all([
-            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,sea_surface_temperature`),
+            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,sea_surface_temperature,wave_direction`),
             fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`)
           ]);
           const compass = degToCompass(wRes.current?.wind_direction_10m);
+          const waveCompass = degToCompass(mRes.current?.wave_direction);
           const windBias = getWindBias(compass.deg, loc.beachAngle);
           
           const waveVal = safeNumber(mRes.current?.wave_height, 1);
           const perVal = safeNumber(mRes.current?.wave_period, 1);
           const windVal = safeNumber(wRes.current?.wind_speed_10m, 1);
-          const score = calculateScore(waveVal, perVal, windBias.score, windVal);
+          const score = calculateScore(waveVal, perVal, compass.deg, loc.beachAngle, windVal);
 
           return {
             ...loc,
@@ -306,13 +324,14 @@
             period: perVal,
             temp: safeNumber(mRes.current?.sea_surface_temperature, 1),
             wind: windVal,
+            windCompassIcon: compass.arr,
+            waveCompassIcon: waveCompass.arr,
             bias: windBias,
-            compassIcon: compass.arr,
             tide: getTideEstimate(loc.lon),
             score: score
           };
         } catch {
-          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { score: 0, label: "-", css: "" }, compassIcon: "-", tide: "-", score: -1 };
+          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", windCompassIcon: "-", waveCompassIcon: "-", bias: { score: 0, label: "-", css: "" }, tide: "-", score: -1 };
         }
       }));
 
@@ -345,7 +364,7 @@
       document.getElementById("bestWave").textContent = `${overallBestSpot.wave}m`;
       document.getElementById("bestTemp").textContent = overallBestSpot.temp !== "-" ? `${overallBestSpot.temp}℃` : "-";
       document.getElementById("bestTide").textContent = overallBestSpot.tide;
-      document.getElementById("bestWind").textContent = overallBestSpot.wind !== "-" ? `${overallBestSpot.wind}m/s (${overallBestSpot.compassIcon})` : "-";
+      document.getElementById("bestWind").textContent = overallBestSpot.wind !== "-" ? `${overallBestSpot.wind}m/s (${overallBestSpot.windCompassIcon})` : "-";
 
       banner.onclick = () => openHourly(overallBestSpot);
       banner.style.display = "block";
@@ -408,7 +427,7 @@
         const metaList = el("div", "meta-list");
         metaList.appendChild(elDetail("수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
         metaList.appendChild(elDetail("조석", item.tide));
-        metaList.appendChild(elDetail("바람", item.wind !== "-" ? `${item.wind}m/s (${item.compassIcon})` : "-"));
+        metaList.appendChild(elDetail("바람", item.wind !== "-" ? `${item.wind}m/s (${item.windCompassIcon})` : "-"));
 
         card.append(
           header,
@@ -441,7 +460,7 @@
       cachedResults.forEach(item => {
         const iconHtml = `
           <div style="background: #38bdf8; color: #0f2027; font-weight: bold; border-radius: 999px; padding: 4px 8px; font-size: 11px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid #fff;">
-            ${item.name} ${item.wave}m
+            ${item.name} ${item.wave}m ${item.waveCompassIcon}
           </div>
         `;
 
@@ -459,8 +478,8 @@
         popupContent.innerHTML = `
           <div class="map-popup-title">${item.sub} ${item.name}</div>
           <div class="map-popup-meta">
-            파고: ${item.wave}m | 주기: ${item.period}s<br>
-            바람: ${item.wind}m/s (${item.compassIcon}) | ${item.bias.label}
+            파고: ${item.wave}m | 파향: ${item.waveCompassIcon}<br>
+            바람: ${item.wind}m/s (${item.windCompassIcon}) | ${item.bias.label}
           </div>
         `;
 
@@ -515,10 +534,10 @@
           row.append(
             el("td", "", `${dayPrefix}${String(t.getHours()).padStart(2, "0")}:00`),
             waveCell,
-            el("td", "", waveDirs[i] != null ? degToCompass(waveDirs[i]).arr : "-"),
             el("td", "", periods[i] != null ? `${safeNumber(periods[i], 1)}s` : "-"),
             el("td", "wind-cell", winds[i] != null ? `${safeNumber(winds[i], 1)}m/s` : "-"),
-            el("td", "wind-cell", dirs[i] != null ? degToCompass(dirs[i]).arr : "-")
+            el("td", "wind-cell", dirs[i] != null ? degToCompass(dirs[i]).arr : "-"),
+            el("td", "", waveDirs[i] != null ? degToCompass(waveDirs[i]).arr : "-")
           );
           tbody.appendChild(row);
           count++;
