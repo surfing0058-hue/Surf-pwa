@@ -1,4 +1,4 @@
-<!DOCTYPEhtml>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -20,6 +20,35 @@
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
       color: #fff;
       padding: 50px 16px 40px;
+      position: relative;
+      overflow-x: hidden;
+    }
+    .wave-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(14, 116, 144, 0.35), rgba(15, 32, 39, 0.92));
+    }
+    .wave-layer {
+      position: absolute;
+      width: 220%;
+      height: 220%;
+      left: -60%;
+      top: 56%;
+      border-radius: 43%;
+      background: rgba(56, 189, 248, 0.14);
+      animation: waveSpin 16s linear infinite;
+    }
+    .wave-layer:nth-child(2) {
+      top: 63%;
+      background: rgba(255, 255, 255, 0.08);
+      animation-duration: 24s;
+      animation-direction: reverse;
+    }
+    @keyframes waveSpin {
+      to { transform: rotate(360deg); }
     }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
     header h1 { font-size: 22px; font-weight: 700; }
@@ -61,7 +90,7 @@
     .tab-btn.active { background: #38bdf8; color: #0f2027; box-shadow: 0 0 12px rgba(56, 189, 248, 0.3); }
 
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
-    
+
     /* 지도 뷰어 */
     #mapView { display: none; width: 100%; height: 500px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15); }
     #mapView.active { display: block; }
@@ -84,7 +113,7 @@
 
     .card-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 6px; }
     .sub { font-size: 11px; color: #7dd3fc; }
-    
+
     .tags { display: flex; gap: 4px; }
     .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; }
     .bias-offshore { background: rgba(34, 197, 94, 0.25); color: #86efac; }
@@ -97,6 +126,47 @@
     .meta-list { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
     .detail { display: flex; justify-content: space-between; font-size: 12px; color: #e0f2fe; }
     .detail span.val { font-weight: 600; color: #fff; }
+
+    /* 주간 파도 예보 섹션 */
+    #weekly-forecast {
+      margin-top: 24px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 16px;
+      backdrop-filter: blur(10px);
+    }
+    .weekly-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+    .weekly-spot { font-size: 12px; color: #7dd3fc; font-weight: 600; }
+    .forecast-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(84px, 1fr));
+      gap: 8px;
+      overflow-x: auto;
+    }
+    .forecast-card {
+      background: rgba(15, 32, 39, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .forecast-day { font-weight: 700; color: #fff; }
+    .forecast-icon { font-size: 20px; }
+    .forecast-wave { font-weight: 700; color: #38bdf8; }
+    .forecast-temp { color: #cbd5e1; font-size: 11px; white-space: nowrap; }
 
     .modal-bg {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65);
@@ -123,6 +193,11 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body>
+  <div class="wave-bg" aria-hidden="true">
+    <div class="wave-layer"></div>
+    <div class="wave-layer"></div>
+  </div>
+
   <header>
     <h1>🌊 실시간 파도 · 바람</h1>
     <span id="updated">불러오는 중...</span>
@@ -161,6 +236,14 @@
 
   <div class="grid" id="cards"></div>
   <div id="mapView"></div>
+
+  <section id="weekly-forecast">
+    <div class="weekly-header">
+      <span>주간 예보</span>
+      <span class="weekly-spot" id="weeklySpotLabel">-</span>
+    </div>
+    <div class="forecast-grid" id="forecast-container"></div>
+  </section>
 
   <div class="modal-bg" id="modalBg" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
@@ -202,6 +285,7 @@
     let activeRegion = "all";
     let cachedResults = [];
     let overallBestSpot = null;
+    let selectedWeeklySpot = null;
     let map = null;
     let markers = [];
 
@@ -245,20 +329,20 @@
       if (wave === "-" || period === "-" || windDeg == null || !Number.isFinite(windDeg)) {
         return -1;
       }
-      
+
       const waveScore = Number(wave) * 10;
       const periodScore = Number(windSpeed > 0 ? period : 0) * 2;
-      
+
       const radDiff = ((windDeg - beachAngle) * Math.PI) / 180;
-      const cosDiff = Math.cos(radDiff); 
-      
+      const cosDiff = Math.cos(radDiff);
+
       let windScore = Math.round(cosDiff * 50);
-      
+
       if (cosDiff < 0 && Number(windSpeed) > 5) {
         const onshorePenalty = Math.abs(cosDiff) * (Number(windSpeed) - 5) * 5;
         windScore -= Math.round(onshorePenalty);
       }
-      
+
       let finalScore = Math.round(waveScore + periodScore + windScore);
       return Math.max(0, finalScore);
     }
@@ -271,13 +355,13 @@
     function toggleFavorite(spotId) {
       let favorites = getFavorites();
       const index = favorites.indexOf(spotId);
-      
+
       if (index > -1) {
         favorites.splice(index, 1);
       } else {
         favorites.push(spotId);
       }
-      
+
       localStorage.setItem('surf_favorites', JSON.stringify(favorites));
       renderCards();
     }
@@ -302,6 +386,50 @@
       return res.json();
     }
 
+    async function renderWeeklyForecast(loc) {
+      const target = loc || overallBestSpot || locations[0];
+      if (!target) return;
+      selectedWeeklySpot = target;
+      document.getElementById("weeklySpotLabel").textContent = `${target.sub} ${target.name}`;
+
+      const container = document.getElementById("forecast-container");
+      container.replaceChildren(el("div", "forecast-card", "불러오는 중..."));
+
+      try {
+        const [dRes, mRes] = await Promise.all([
+          fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${target.lat}&longitude=${target.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FSeoul`),
+          fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${target.lat}&longitude=${target.lon}&daily=wave_height_max&timezone=Asia%2FSeoul`)
+        ]);
+
+        const days = ["일", "월", "화", "수", "목", "금", "토"];
+        const times = dRes.daily?.time || [];
+        const codes = dRes.daily?.weather_code || [];
+        const maxT = dRes.daily?.temperature_2m_max || [];
+        const minT = dRes.daily?.temperature_2m_min || [];
+        const waveMax = mRes.daily?.wave_height_max || [];
+
+        container.replaceChildren();
+        times.forEach((dateStr, i) => {
+          const dayLabel = i === 0 ? "오늘" : days[new Date(`${dateStr}T00:00:00`).getDay()];
+          const code = codes[i];
+          const icon = code === 0 ? "☀️" : code < 4 ? "⛅" : code < 70 ? "🌧️" : "❄️";
+          const waveText = waveMax[i] != null ? `${safeNumber(waveMax[i], 1)}m` : "-";
+          const tempText = (maxT[i] != null && minT[i] != null) ? `${Math.round(maxT[i])}° / ${Math.round(minT[i])}°` : "-";
+
+          const card = el("div", "forecast-card");
+          card.append(
+            el("span", "forecast-day", dayLabel),
+            el("span", "forecast-icon", icon),
+            el("span", "forecast-wave", waveText),
+            el("span", "forecast-temp", tempText)
+          );
+          container.appendChild(card);
+        });
+      } catch {
+        container.replaceChildren(el("div", "forecast-card", "주간 예보 오류"));
+      }
+    }
+
     async function loadData() {
       cachedResults = await Promise.all(locations.map(async (loc) => {
         try {
@@ -312,7 +440,7 @@
           const compass = degToCompass(wRes.current?.wind_direction_10m);
           const waveCompass = degToCompass(mRes.current?.wave_direction);
           const windBias = getWindBias(compass.deg, loc.beachAngle);
-          
+
           const waveVal = safeNumber(mRes.current?.wave_height, 1);
           const perVal = safeNumber(mRes.current?.wave_period, 1);
           const windVal = safeNumber(wRes.current?.wind_speed_10m, 1);
@@ -346,6 +474,7 @@
 
       renderTotalBest();
       renderActiveView();
+      renderWeeklyForecast(selectedWeeklySpot || overallBestSpot || locations[0]);
 
       const now = new Date();
       document.getElementById("updated").textContent =
@@ -398,10 +527,10 @@
       filtered.forEach((item) => {
         const isFav = favorites.includes(item.id);
         const card = el("div", "card");
-        
+
         const header = el("div", "card-header");
         header.appendChild(el("div", "sub", item.sub));
-        
+
         const tagsAndFav = el("div", "tags");
         tagsAndFav.style.display = "flex";
         tagsAndFav.style.alignItems = "center";
@@ -420,7 +549,7 @@
         };
 
         const biasTag = el("span", `tag ${item.bias.css}`, item.bias.label);
-        
+
         tagsAndFav.append(biasTag, favBtn);
         header.appendChild(tagsAndFav);
 
@@ -436,7 +565,10 @@
           el("div", "label", "파고"),
           metaList
         );
-        card.addEventListener("click", () => openHourly(item));
+        card.addEventListener("click", () => {
+          renderWeeklyForecast(item);
+          openHourly(item);
+        });
         container.appendChild(card);
       });
     }
@@ -483,7 +615,10 @@
           </div>
         `;
 
-        popupContent.addEventListener("click", () => openHourly(item));
+        popupContent.addEventListener("click", () => {
+          renderWeeklyForecast(item);
+          openHourly(item);
+        });
         marker.bindPopup(popupContent);
       });
     }
