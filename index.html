@@ -221,3 +221,237 @@
       </table>
     </div>
   </div>
+
+  <script>
+    "use strict";
+
+    const REFRESH_STORAGE_KEY = "surf_auto_refresh_ms";
+    const USER_LOC_STORAGE_KEY = "surf_user_location";
+    const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
+    const MIN_REFRESH_GAP_MS = 10 * 1000;
+    const PTR_THRESHOLD_PX = 75;
+
+    const locations = Object.freeze([
+      { id: "mulchi", name: "물치", sub: "강원 양양", region: "gangwon", lat: 38.1064, lon: 128.6181, beachAngle: 70, driveHours: 3.0, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
+      { id: "seorak", name: "설악", sub: "강원 양양", region: "gangwon", lat: 38.1342, lon: 128.6091, beachAngle: 70, driveHours: 3.0, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
+      { id: "gisamun", name: "기사문", sub: "강원 양양", region: "gangwon", lat: 38.0772, lon: 128.6190, beachAngle: 70, driveHours: 3.0, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "ingu", name: "인구", sub: "강원 양양", region: "gangwon", lat: 38.0163, lon: 128.6277, beachAngle: 70, driveHours: 2.9, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "namae3", name: "남애3리", sub: "강원 양양", region: "gangwon", lat: 37.9945, lon: 128.6368, beachAngle: 70, driveHours: 2.9, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "jukdo", name: "죽도", sub: "강원 양양", region: "gangwon", lat: 37.9719, lon: 128.6384, beachAngle: 70, driveHours: 2.9, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.4}] },
+      { id: "geunjin", name: "금진", sub: "강원 강릉", region: "gangwon", lat: 37.6698, lon: 128.9837, beachAngle: 90, driveHours: 2.7, swellWindow: [10, 150], shelterSectors: [{from: 210, to: 320, factor: 0.45}] },
+      { id: "yeongjin", name: "영진", sub: "강원 강릉", region: "gangwon", lat: 37.8354, lon: 128.8752, beachAngle: 90, driveHours: 2.7, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "daejin", name: "대진", sub: "강원 동해", region: "gangwon", lat: 37.4764, lon: 129.1356, beachAngle: 90, driveHours: 2.8, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "bujeong", name: "부흥", sub: "경북 영덕", region: "gyeongbuk", lat: 36.5742, lon: 129.3900, beachAngle: 90, driveHours: 2.6, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "sinhangman", name: "신항만", sub: "경북 포항", region: "gyeongbuk", lat: 36.1130, lon: 129.4140, beachAngle: 110, driveHours: 2.7, swellWindow: [20, 170], shelterSectors: [{from: 240, to: 360, factor: 0.4}] },
+      { id: "wolpo", name: "월포", sub: "경북 포항", region: "gyeongbuk", lat: 36.1924, lon: 129.3563, beachAngle: 110, driveHours: 2.7, swellWindow: [20, 170], shelterSectors: [] },
+      { id: "nasa", name: "나사", sub: "울산", region: "ulsan", lat: 35.3901, lon: 129.3214, beachAngle: 135, driveHours: 3.3, swellWindow: [40, 190], shelterSectors: [{from: 300, to: 50, factor: 0.5}] },
+      { id: "jinha", name: "진하", sub: "울산", region: "ulsan", lat: 35.4542, lon: 129.3475, beachAngle: 135, driveHours: 3.2, swellWindow: [40, 190], shelterSectors: [] },
+      { id: "dadaepo", name: "다대포", sub: "부산", region: "busan", lat: 35.0478, lon: 128.9660, beachAngle: 180, driveHours: 3.6, swellWindow: [90, 240], shelterSectors: [] },
+      { id: "mallipo", name: "만리포", sub: "충남 태안", region: "chungnam", lat: 36.8016, lon: 126.1385, beachAngle: 285, driveHours: 2.2, swellWindow: [220, 320], shelterSectors: [{from: 30, to: 140, factor: 0.55}] }
+    ]);
+
+    let activeRegion = "gangwon", hasManualRegionSelection = false, cachedResults = [];
+    let overallBestSpot = null, selectedWeeklySpot = null, activeModalSpot = null;
+    let userLocation = loadSavedUserLocation(), map = null, markers = [];
+    let isRefreshing = false, lastUpdatedAt = 0, autoRefreshTimer = null;
+
+    const syncActiveTabUI = () => document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.region === activeRegion));
+    function loadSavedUserLocation() { try { const p = JSON.parse(localStorage.getItem(USER_LOC_STORAGE_KEY) || "null"); return Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? p : null; } catch { return null; } }
+    const updateLocationButtonUI = () => { const b = document.getElementById("locBtn"); b.textContent = userLocation ? "📍 내 위치 적용됨" : "📍 청주 기준"; b.classList.toggle("active-loc", Boolean(userLocation)); };
+    const calcDistanceKm = (a, b, c, d) => { const R = 6371, r = x => (x * Math.PI) / 180; const k = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return R * 2 * Math.atan2(Math.sqrt(k), Math.sqrt(1 - k)); };
+    const getDriveHours = s => userLocation ? Math.max(0.2, Number(((calcDistanceKm(userLocation.lat, userLocation.lon, s.lat, s.lon) * 1.25) / 65).toFixed(1))) : s.driveHours;
+
+    function requestUserLocation() {
+      const btn = document.getElementById("locBtn");
+      if (userLocation) { userLocation = null; localStorage.removeItem(USER_LOC_STORAGE_KEY); updateLocationButtonUI(); loadData({ includeModal: true }); return; }
+      if (!navigator.geolocation) return alert("이 브라우저는 위치 정보를 지원하지 않습니다.");
+      btn.textContent = "📍 확인 중...";
+      navigator.geolocation.getCurrentPosition(
+        pos => { userLocation = { lat: pos.coords.latitude, lon: pos.coords.longitude }; localStorage.setItem(USER_LOC_STORAGE_KEY, JSON.stringify(userLocation)); updateLocationButtonUI(); loadData({ includeModal: true }); },
+        () => { updateLocationButtonUI(); alert("위치 권한이 없어 청주 기준으로 계산합니다."); },
+        { enableHighAccuracy: false, timeout: 8000 }
+      );
+    }
+
+    const safeNumber = (v, d = 1) => Number.isFinite(Number(v)) ? Number(v).toFixed(d) : "-";
+    const angleDiff = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+    const degToCompass = deg => { const n = Number(deg); if (!Number.isFinite(n)) return { arr: "-", deg: null }; const arrs = ["↓", "↙", "←", "↖", "↑", "↗", "→", "↘"]; return { arr: arrs[Math.round((((n % 360) + 360) % 360) / 45) % 8], deg: n }; };
+    const getShelterFactor = (dir, sectors = []) => { if (!Number.isFinite(dir)) return 1.0; for (const s of sectors) { if (s.from <= s.to ? dir >= s.from && dir <= s.to : dir >= s.from || dir <= s.to) return s.factor; } return 1.0; };
+    const getWindBias = (deg, beach) => { if (!Number.isFinite(deg)) return { label: "-", css: "" }; if (angleDiff(deg, (beach + 180) % 360) <= 50) return { label: "Offshore", css: "bias-offshore" }; if (angleDiff(deg, beach) <= 50) return { label: "Onshore", css: "bias-onshore" }; return { label: "Sideshore", css: "bias-sideshore" }; };
+
+    function calcRideabilityScore(spot, waveH, waveP, swellDir, windS, windDir) {
+      if (!Number.isFinite(waveH) || !Number.isFinite(waveP)) return -1;
+      if (waveH < 0.4 || waveP < 5) return 10;
+      const [minS, maxS] = spot.swellWindow || [0, 360];
+      const hw = Math.max(15, angleDiff(maxS, minS) / 2);
+      const off = Number.isFinite(swellDir) ? angleDiff(swellDir, (minS + maxS) / 2) : 0;
+      const exp = off <= hw ? Math.cos((off / hw) * (Math.PI / 2)) * 0.6 + 0.4 : 0.25;
+      const energy = Math.min(1, (waveH * waveH * waveP) / 18) * exp;
+      const effWind = (Number.isFinite(windS) ? windS : 0) * getShelterFactor(windDir, spot.shelterSectors);
+      const align = Number.isFinite(windDir) ? Math.cos((angleDiff(windDir, (spot.beachAngle + 180) % 360) * Math.PI) / 180) : 0;
+      let wq = 0.5 + 0.5 * align;
+      const wDiff = Number.isFinite(windDir) ? angleDiff(windDir, spot.beachAngle) : 90;
+      if (wDiff <= 50 && effWind >= 5) wq *= 0.2; else if (effWind > 7) wq *= Math.max(0.25, 1 - (effWind - 7) * 0.1);
+      if (effWind < 2.5) wq = Math.max(wq, 0.92);
+      return Math.round(Math.max(0, Math.min(100, (0.5 * energy + 0.5 * (energy * wq)) * 100)));
+    }
+
+    function evaluateDeparture(spot, waveH, waveP, windS, bias, score) {
+      const h = getDriveHours(spot), o = userLocation ? "내 위치" : "청주";
+      if (score < 0) return { label: "데이터 없음", css: "decision-pass", dot: "dot-pass", reason: "예보를 불러오지 못했습니다." };
+      if (score >= 60 && bias !== "Onshore") return { label: "🟢 지금 출발", css: "decision-go", dot: "dot-go", reason: `${o} ${h}h 대비 양호` };
+      if (score >= 35 && !(bias === "Onshore" && windS >= 7)) return { label: "🟡 조건 확인", css: "decision-wait", dot: "dot-wait", reason: `${o} ${h}h · 3시간 뒤 바람 재확인` };
+      return { label: "오늘은 패스", css: "decision-pass", dot: "dot-pass", reason: `${o} ${h}h 대비 비추천` };
+    }
+
+    const getTideEstimate = lon => { const n = new Date(), p = (((n.getUTCHours() * 60 + n.getUTCMinutes() + Math.round(lon * 4)) % 745) + 745) % 745 / 745; return p < 0.25 ? "만조" : p < 0.5 ? "썰물" : p < 0.75 ? "간조" : "밀물"; };
+    const fetchJson = async url => { const r = await fetch(url, { mode: "cors", credentials: "omit", cache: "no-store" }); if (!r.ok) throw new Error(); return r.json(); };
+    const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = String(txt); return n; };
+    const setRefreshState = loading => { isRefreshing = loading; const b = document.getElementById("refreshBtn"); b.disabled = loading; b.classList.toggle("spinning", loading); };
+    const applyAutoRefreshSchedule = ms => { if (autoRefreshTimer) clearInterval(autoRefreshTimer); autoRefreshTimer = ms > 0 ? setInterval(() => { if (document.visibilityState === "visible") loadData({ includeModal: true }); }, ms) : null; };
+
+    async function renderWeeklyForecast(loc) {
+      const target = loc || overallBestSpot || locations[0];
+      selectedWeeklySpot = target;
+      document.getElementById("weeklySpotLabel").textContent = target.name;
+      const c = document.getElementById("forecast-container");
+      c.replaceChildren(el("div", "forecast-card", "불러오는 중..."));
+      try {
+        const [dRes, mRes] = await Promise.all([
+          fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${target.lat}&longitude=${target.lon}&daily=weather_code&timezone=Asia%2FSeoul`),
+          fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${target.lat}&longitude=${target.lon}&daily=wave_height_max&timezone=Asia%2FSeoul`)
+        ]);
+        const days = ["일", "월", "화", "수", "목", "금", "토"], times = dRes.daily?.time || [], codes = dRes.daily?.weather_code || [], waves = mRes.daily?.wave_height_max || [];
+        c.replaceChildren();
+        times.forEach((d, i) => {
+          const card = el("div", "forecast-card"), code = codes[i];
+          card.append(el("div", "", i === 0 ? "오늘" : days[new Date(`${d}T00:00:00`).getDay()]), el("div", "", code === 0 ? "☀️" : code < 4 ? "⛅" : code < 70 ? "🌧️" : "❄️"), el("div", "forecast-wave", waves[i] != null ? `${safeNumber(waves[i], 1)}m` : "-"));
+          c.appendChild(card);
+        });
+      } catch { c.replaceChildren(el("div", "forecast-card", "오류")); }
+    }
+
+    async function loadData({ includeModal = false } = {}) {
+      if (isRefreshing) return;
+      setRefreshState(true);
+      document.getElementById("updated").textContent = "갱신 중...";
+      try {
+        cachedResults = await Promise.all(locations.map(async loc => {
+          try {
+            const [mRes, wRes] = await Promise.all([
+              fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,sea_surface_temperature,wave_direction`),
+              fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`)
+            ]);
+            const wc = degToCompass(wRes.current?.wind_direction_10m), bias = getWindBias(wc.deg, loc.beachAngle);
+            const rWave = Number(mRes.current?.wave_height), rPeriod = Number(mRes.current?.wave_period), rWind = Number(wRes.current?.wind_speed_10m);
+            const score = calcRideabilityScore(loc, rWave, rPeriod, mRes.current?.wave_direction, rWind, wRes.current?.wind_direction_10m);
+            return { ...loc, wave: safeNumber(rWave, 1), period: safeNumber(rPeriod, 1), temp: safeNumber(mRes.current?.sea_surface_temperature, 1), wind: safeNumber(rWind, 1), bias, tide: getTideEstimate(loc.lon), score, decision: evaluateDeparture(loc, rWave, rPeriod, rWind, bias.label, score) };
+          } catch { return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { label: "-", css: "" }, tide: "-", score: -1, decision: evaluateDeparture(loc, NaN, NaN, NaN, "-", -1) }; }
+        }));
+        overallBestSpot = cachedResults.reduce((best, item) => (!best || item.score > best.score ? item : best), null);
+        if (!hasManualRegionSelection && overallBestSpot?.region) { activeRegion = overallBestSpot.region; syncActiveTabUI(); }
+        renderTotalBest(); renderActiveView();
+        await renderWeeklyForecast(selectedWeeklySpot || overallBestSpot || locations[0]);
+        if (includeModal && activeModalSpot && document.getElementById("modalBg").classList.contains("open")) await openHourly(cachedResults.find(s => s.id === activeModalSpot.id) || activeModalSpot);
+        const now = new Date(); lastUpdatedAt = Date.now();
+        document.getElementById("updated").textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} 업데이트`;
+      } catch (err) {
+        console.error("데이터 로드 실패:", err);
+        document.getElementById("updated").textContent = "불러오기 실패";
+      } finally {
+        setRefreshState(false);
+      }
+    }
+
+    function renderTotalBest() {
+      const banner = document.getElementById("totalBest");
+      if (!overallBestSpot || overallBestSpot.score <= 0) return (banner.style.display = "none");
+      document.getElementById("bestName").textContent = overallBestSpot.name;
+      document.getElementById("bestSub").textContent = overallBestSpot.sub;
+      document.getElementById("bestWave").textContent = `${overallBestSpot.wave}m`;
+      document.getElementById("bestReason").textContent = overallBestSpot.decision.reason;
+      document.getElementById("bestMeta").textContent = `수온 ${overallBestSpot.temp}℃ · 조석 ${overallBestSpot.tide} · 바람 ${overallBestSpot.wind}m/s`;
+      const badge = document.getElementById("bestBadge"); badge.className = `decision-badge ${overallBestSpot.decision.css}`; badge.textContent = overallBestSpot.decision.label;
+      banner.onclick = () => { if (overallBestSpot.region) { activeRegion = overallBestSpot.region; hasManualRegionSelection = true; syncActiveTabUI(); renderActiveView(); } openHourly(overallBestSpot); };
+      banner.style.display = "block";
+    }
+
+    function renderActiveView() {
+      const g = document.getElementById("cards"), m = document.getElementById("mapView");
+      if (activeRegion === "map") { g.style.display = "none"; m.classList.add("active"); initAndRenderMap(); }
+      else { g.style.display = "grid"; m.classList.remove("active"); renderCards(); }
+    }
+
+    function renderCards() {
+      const c = document.getElementById("cards"); c.replaceChildren();
+      cachedResults.filter(i => i.region === activeRegion).forEach(item => {
+        const card = el("div", "card"), top = el("div", "card-top"), box = el("div");
+        box.append(el("div", "name", item.name), el("div", "sub", item.sub));
+        top.append(box, el("span", `tag ${item.bias.css}`, item.bias.label));
+        const bottom = el("div", "card-bottom");
+        bottom.append(el("div", "wave", `${item.wave}m`), el("span", `status-dot ${item.decision.dot}`));
+        card.append(top, bottom);
+        card.addEventListener("click", () => { renderWeeklyForecast(item); openHourly(item); });
+        c.appendChild(card);
+      });
+    }
+
+    function initAndRenderMap() {
+      if (!map) { map = L.map("mapView", { zoomControl: false }).setView([36.5, 128.5], 7); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map); setTimeout(() => map.invalidateSize(), 150); }
+      markers.forEach(m => m.remove());
+      markers = cachedResults.map(item => {
+        const icon = L.divIcon({ html: `<div style="background:#38bdf8;color:#0f2027;font-weight:700;border-radius:999px;padding:3px 8px;font-size:11px;white-space:nowrap;">${item.name} ${item.wave}m</div>`, className: "", iconSize: [56, 24], iconAnchor: [28, 12] });
+        const marker = L.marker([item.lat, item.lon], { icon }).addTo(map);
+        marker.on("click", () => { renderWeeklyForecast(item); openHourly(item); });
+        return marker;
+      });
+    }
+
+    async function openHourly(loc) {
+      if (!loc) return; activeModalSpot = loc;
+      document.getElementById("modalTitle").textContent = `${loc.sub} ${loc.name}`;
+      document.getElementById("modalSummary").textContent = `${loc.decision.label} · ${loc.decision.reason} · 수온 ${loc.temp}℃ · 조석 ${loc.tide} · 주기 ${loc.period}s`;
+      const tbody = document.getElementById("hourlyBody"); tbody.replaceChildren(el("tr", "", ""));
+      document.getElementById("modalBg").classList.add("open");
+      try {
+        const [mRes, wRes] = await Promise.all([
+          fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&hourly=wave_height,wave_period,wave_direction&timezone=Asia%2FSeoul&forecast_days=2`),
+          fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=2`)
+        ]);
+        const times = mRes.hourly?.time || [], waves = mRes.hourly?.wave_height || [], waveDirs = mRes.hourly?.wave_direction || [], periods = mRes.hourly?.wave_period || [], winds = wRes.hourly?.wind_speed_10m || [], dirs = wRes.hourly?.wind_direction_10m || [];
+        const now = new Date(); tbody.replaceChildren();
+        let count = 0;
+        for (let i = 0; i < times.length && count < 8; i += 3) {
+          const t = new Date(times[i]); if (Number.isNaN(t.getTime()) || t < now) continue;
+          const row = el("tr");
+          row.append(el("td", "", `${t.getDate() !== now.getDate() ? "내일 " : ""}${String(t.getHours()).padStart(2, "0")}:00`), el("td", "", waves[i] != null ? `${safeNumber(waves[i], 1)}m` : "-"), el("td", "", periods[i] != null ? `${safeNumber(periods[i], 1)}s` : "-"), el("td", "wind-cell", winds[i] != null ? `${safeNumber(winds[i], 1)}m/s` : "-"), el("td", "wind-cell", dirs[i] != null ? degToCompass(dirs[i]).arr : "-"), el("td", "", waveDirs[i] != null ? degToCompass(waveDirs[i]).arr : "-"));
+          tbody.appendChild(row); count++;
+        }
+      } catch { tbody.replaceChildren(el("tr", "", "정보를 불러오지 못했습니다.")); }
+    }
+
+    function initPullToRefresh() {
+      const ind = document.getElementById("ptrIndicator"), ico = document.getElementById("ptrIcon"), txt = document.getElementById("ptrText");
+      let sy = 0, pull = false, dist = 0;
+      const reset = () => { ind.classList.remove("visible", "refreshing"); ind.style.transform = "translate(-50%,-80px)"; ico.style.transform = "rotate(0deg)"; txt.textContent = "당겨서 새로고침"; };
+      document.addEventListener("touchstart", e => { if (isRefreshing || document.getElementById("modalBg").classList.contains("open") || (activeRegion === "map" && e.target.closest("#mapView")) || window.scrollY > 0) return; sy = e.touches[0].clientY; pull = true; dist = 0; }, { passive: true });
+      document.addEventListener("touchmove", e => { if (!pull || isRefreshing) return; const d = e.touches[0].clientY - sy; if (d <= 0) { pull = false; return reset(); } dist = Math.min(d * 0.55, 110); ind.classList.add("visible"); ind.style.transform = `translate(-50%, ${Math.min(dist - 50, 26)}px)`; ico.style.transform = dist >= PTR_THRESHOLD_PX ? "rotate(180deg)" : "rotate(0deg)"; txt.textContent = dist >= PTR_THRESHOLD_PX ? "놓으면 새로고침" : "당겨서 새로고침"; }, { passive: true });
+      document.addEventListener("touchend", async () => { if (!pull) return; pull = false; if (dist >= PTR_THRESHOLD_PX && !isRefreshing) { ind.classList.add("visible", "refreshing"); ind.style.transform = "translate(-50%, 16px)"; txt.textContent = "새로고침 중..."; await loadData({ includeModal: true }); } reset(); }, { passive: true });
+    }
+
+    document.getElementById("settingsBtn").addEventListener("click", () => document.getElementById("settingsPanel").classList.toggle("open"));
+    document.getElementById("locBtn").addEventListener("click", requestUserLocation);
+    document.getElementById("refreshBtn").addEventListener("click", () => loadData({ includeModal: true }));
+    const intervalSelect = document.getElementById("intervalSelect");
+    const savedInterval = Number(localStorage.getItem(REFRESH_STORAGE_KEY));
+    const initInterval = Number.isFinite(savedInterval) && savedInterval >= 0 ? savedInterval : DEFAULT_REFRESH_MS;
+    intervalSelect.value = String(initInterval); applyAutoRefreshSchedule(initInterval);
+    intervalSelect.addEventListener("change", e => { const ms = Number(e.target.value); localStorage.setItem(REFRESH_STORAGE_KEY, String(ms)); applyAutoRefreshSchedule(ms); });
+    document.getElementById("closeBtn").addEventListener("click", () => { activeModalSpot = null; document.getElementById("modalBg").classList.remove("open"); });
+    document.getElementById("modalBg").addEventListener("click", e => { if (e.target.id === "modalBg") { activeModalSpot = null; document.getElementById("modalBg").classList.remove("open"); } });
+    document.getElementById("tabs").addEventListener("click", e => { const b = e.target.closest(".tab-btn"); if (!b) return; activeRegion = b.dataset.region; hasManualRegionSelection = true; syncActiveTabUI(); renderActiveView(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - lastUpdatedAt >= MIN_REFRESH_GAP_MS) loadData({ includeModal: true }); });
+    updateLocationButtonUI(); initPullToRefresh(); loadData();
+  </script>
+</body>
+</html>
