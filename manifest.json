@@ -5,4 +5,10 @@
   "display": "standalone",
   "background_color": "#0f2027",
   "theme_color": "#0f2027"
-}
+   "icons": [
+    {
+      "src": "./surf.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  }
