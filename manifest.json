@@ -1,14 +1,15 @@
 {
-  "name": "실시간 서핑 파도 예보",
+  "name": "실시간 파도 예보",
   "short_name": "파도예보",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0f2027",
-  "theme_color": "#0f2027"
-   "icons": [
+  "theme_color": "#0f2027",
+  "icons": [
     {
       "src": "./surf.png",
       "sizes": "512x512",
       "type": "image/png"
     }
- }
+  ]
+}
