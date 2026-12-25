@@ -1,0 +1,8 @@
+{
+  "name": "실시간 서핑 파도 예보",
+  "short_name": "파도예보",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f2027",
+  "theme_color": "#0f2027"
+}
