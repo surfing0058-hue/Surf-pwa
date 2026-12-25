@@ -11,7 +11,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="파도예보" />
   <meta name="theme-color" content="#0f2027" />
-  <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
@@ -66,16 +65,28 @@
     .best-banner-title {
       font-size: 11px; font-weight: 700; color: #facc15;
       text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .best-info { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
     .best-name { font-size: 24px; font-weight: 800; color: #fff; }
     .best-sub { font-size: 13px; color: #94a3b8; }
     .best-wave { font-size: 32px; font-weight: 800; color: #38bdf8; margin-left: auto; }
     .best-meta {
-      display: flex; gap: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex; flex-wrap: wrap; gap: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1);
       padding-top: 10px; font-size: 12px; color: #e0f2fe;
     }
+    .decision-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      background: rgba(15, 32, 39, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .decision-go { border-color: rgba(74, 222, 128, 0.55); color: #bbf7d0; }
+    .decision-wait { border-color: rgba(250, 204, 21, 0.55); color: #fef08a; }
+    .decision-pass { border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }
 
     /* 지역 필터 탭 */
     .tabs { display: flex; gap: 6px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
@@ -117,7 +128,16 @@
     .bias-onshore { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
     .bias-sideshore { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
 
-    .name { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    .name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .decision-chip {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      background: rgba(15, 32, 39, 0.55);
+    }
     .wave { font-size: 28px; font-weight: 800; line-height: 1.1; margin-bottom: 2px; }
     .label { font-size: 11px; opacity: 0.65; margin-bottom: 10px; }
     .meta-list { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
@@ -186,7 +206,6 @@
     th { color: #7dd3fc; font-weight: 600; position: sticky; top: 0; background: #0f2027; }
     td.wind-cell { color: #fde68a; }
   </style>
-  <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body>
@@ -205,11 +224,10 @@
     <span id="updated">불러오는 중...</span>
   </header>
 
-  <!-- 전국 베스트 스팟 상단 배너 -->
   <div class="total-best" id="totalBest" style="display: none;">
     <div class="best-banner-title">
       <span>★ TODAY NATIONAL BEST</span>
-      <span>클릭 시 상세 예보</span>
+      <span id="bestScore">점수 -</span>
     </div>
     <div class="best-info">
       <div>
@@ -223,9 +241,9 @@
       <span>조석: <strong id="bestTide">-</strong></span>
       <span>바람: <strong id="bestWind">-</strong></span>
     </div>
+    <div class="decision-box" id="bestDecision">-</div>
   </div>
 
-  <!-- 지역 필터 탭 -->
   <div class="tabs" id="tabs">
     <button class="tab-btn active" data-region="all">전체</button>
     <button class="tab-btn" data-region="gangwon">강원</button>
@@ -265,23 +283,24 @@
   <script>
     "use strict";
 
+    // 청주 기준 대략적인 이동 시간(시간) 기본값
     const locations = Object.freeze([
-      { id: "mulchi", name: "물치", sub: "강원 양양", region: "gangwon", lat: 38.1064, lon: 128.6181, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
-      { id: "seorak", name: "설악", sub: "강원 양양", region: "gangwon", lat: 38.1342, lon: 128.6091, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
-      { id: "gisamun", name: "기사문", sub: "강원 양양", region: "gangwon", lat: 38.0772, lon: 128.6190, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
-      { id: "ingu", name: "인구", sub: "강원 양양", region: "gangwon", lat: 38.0163, lon: 128.6277, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
-      { id: "namae3", name: "남애3리", sub: "강원 양양", region: "gangwon", lat: 37.9945, lon: 128.6368, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
-      { id: "jukdo", name: "죽도", sub: "강원 양양", region: "gangwon", lat: 37.9719, lon: 128.6384, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.4}] },
-      { id: "geunjin", name: "금진", sub: "강원 강릉", region: "gangwon", lat: 37.6698, lon: 128.9837, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [{from: 210, to: 320, factor: 0.45}] },
-      { id: "yeongjin", name: "영진", sub: "강원 강릉", region: "gangwon", lat: 37.8354, lon: 128.8752, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [] },
-      { id: "daejin", name: "대진", sub: "강원 동해", region: "gangwon", lat: 37.4764, lon: 129.1356, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [] },
-      { id: "bujeong", name: "부흥", sub: "경북 영덕", region: "gyeongbuk", lat: 36.5742, lon: 129.3900, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [] },
-      { id: "sinhangman", name: "신항만", sub: "경북 포항", region: "gyeongbuk", lat: 36.1130, lon: 129.4140, beachAngle: 110, swellWindow: [20, 170], shelterSectors: [{from: 240, to: 360, factor: 0.4}] },
-      { id: "wolpo", name: "월포", sub: "경북 포항", region: "gyeongbuk", lat: 36.1924, lon: 129.3563, beachAngle: 110, swellWindow: [20, 170], shelterSectors: [] },
-      { id: "nasa", name: "나사", sub: "울산", region: "ulsan", lat: 35.3901, lon: 129.3214, beachAngle: 135, swellWindow: [40, 190], shelterSectors: [{from: 300, to: 50, factor: 0.5}] },
-      { id: "jinha", name: "진하", sub: "울산", region: "ulsan", lat: 35.4542, lon: 129.3475, beachAngle: 135, swellWindow: [40, 190], shelterSectors: [] },
-      { id: "dadaepo", name: "다대포", sub: "부산", region: "busan", lat: 35.0478, lon: 128.9660, beachAngle: 180, swellWindow: [90, 240], shelterSectors: [] },
-      { id: "mallipo", name: "만리포", sub: "충남 태안", region: "chungnam", lat: 36.8016, lon: 126.1385, beachAngle: 285, swellWindow: [220, 320], shelterSectors: [{from: 30, to: 140, factor: 0.55}] }
+      { id: "mulchi", name: "물치", sub: "강원 양양", region: "gangwon", lat: 38.1064, lon: 128.6181, beachAngle: 70, driveHours: 3.0, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
+      { id: "seorak", name: "설악", sub: "강원 양양", region: "gangwon", lat: 38.1342, lon: 128.6091, beachAngle: 70, driveHours: 3.0, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
+      { id: "gisamun", name: "기사문", sub: "강원 양양", region: "gangwon", lat: 38.0772, lon: 128.6190, beachAngle: 70, driveHours: 3.0, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "ingu", name: "인구", sub: "강원 양양", region: "gangwon", lat: 38.0163, lon: 128.6277, beachAngle: 70, driveHours: 2.9, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "namae3", name: "남애3리", sub: "강원 양양", region: "gangwon", lat: 37.9945, lon: 128.6368, beachAngle: 70, driveHours: 2.9, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "jukdo", name: "죽도", sub: "강원 양양", region: "gangwon", lat: 37.9719, lon: 128.6384, beachAngle: 70, driveHours: 2.9, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.4}] },
+      { id: "geunjin", name: "금진", sub: "강원 강릉", region: "gangwon", lat: 37.6698, lon: 128.9837, beachAngle: 90, driveHours: 2.7, swellWindow: [10, 150], shelterSectors: [{from: 210, to: 320, factor: 0.45}] },
+      { id: "yeongjin", name: "영진", sub: "강원 강릉", region: "gangwon", lat: 37.8354, lon: 128.8752, beachAngle: 90, driveHours: 2.7, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "daejin", name: "대진", sub: "강원 동해", region: "gangwon", lat: 37.4764, lon: 129.1356, beachAngle: 90, driveHours: 2.8, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "bujeong", name: "부흥", sub: "경북 영덕", region: "gyeongbuk", lat: 36.5742, lon: 129.3900, beachAngle: 90, driveHours: 2.6, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "sinhangman", name: "신항만", sub: "경북 포항", region: "gyeongbuk", lat: 36.1130, lon: 129.4140, beachAngle: 110, driveHours: 2.7, swellWindow: [20, 170], shelterSectors: [{from: 240, to: 360, factor: 0.4}] },
+      { id: "wolpo", name: "월포", sub: "경북 포항", region: "gyeongbuk", lat: 36.1924, lon: 129.3563, beachAngle: 110, driveHours: 2.7, swellWindow: [20, 170], shelterSectors: [] },
+      { id: "nasa", name: "나사", sub: "울산", region: "ulsan", lat: 35.3901, lon: 129.3214, beachAngle: 135, driveHours: 3.3, swellWindow: [40, 190], shelterSectors: [{from: 300, to: 50, factor: 0.5}] },
+      { id: "jinha", name: "진하", sub: "울산", region: "ulsan", lat: 35.4542, lon: 129.3475, beachAngle: 135, driveHours: 3.2, swellWindow: [40, 190], shelterSectors: [] },
+      { id: "dadaepo", name: "다대포", sub: "부산", region: "busan", lat: 35.0478, lon: 128.9660, beachAngle: 180, driveHours: 3.6, swellWindow: [90, 240], shelterSectors: [] },
+      { id: "mallipo", name: "만리포", sub: "충남 태안", region: "chungnam", lat: 36.8016, lon: 126.1385, beachAngle: 285, driveHours: 2.2, swellWindow: [220, 320], shelterSectors: [{from: 30, to: 140, factor: 0.55}] }
     ]);
 
     let activeRegion = "all";
@@ -310,6 +329,7 @@
     }
 
     function getShelterFactor(windDir, sectors = []) {
+      if (!Number.isFinite(windDir)) return 1.0;
       for (const s of sectors) {
         const inRange = s.from <= s.to ? windDir >= s.from && windDir <= s.to : windDir >= s.from || windDir <= s.to;
         if (inRange) return s.factor;
@@ -317,41 +337,76 @@
       return 1.0;
     }
 
+    // Open-Meteo wind_direction_10m은 "불어오는 방향" 기준
+    // beachAngle 방향에서 불어오면 Onshore, 반대(beachAngle + 180)에서 불어오면 Offshore
+    function getWindBias(windDeg, beachAngle) {
+      if (windDeg == null || !Number.isFinite(windDeg)) return { score: 0, label: "-", css: "" };
+      const diff = angleDiff(windDeg, beachAngle);
+      const offshoreDiff = angleDiff(windDeg, (beachAngle + 180) % 360);
+      const score = Math.round(Math.cos((offshoreDiff * Math.PI) / 180) * 50);
+
+      if (offshoreDiff <= 50) return { score, label: "Offshore", css: "bias-offshore" };
+      if (diff <= 50) return { score, label: "Onshore", css: "bias-onshore" };
+      return { score, label: "Sideshore", css: "bias-sideshore" };
+    }
+
     function calcRideabilityScore(spot, waveHeight, wavePeriod, swellDir, windSpeed, windDir) {
+      if (!Number.isFinite(waveHeight) || !Number.isFinite(wavePeriod)) return -1;
       if (waveHeight < 0.4 || wavePeriod < 5) return 10;
 
       const [minS, maxS] = spot.swellWindow || [0, 360];
       const centerS = (minS + maxS) / 2;
       const halfWidth = Math.max(15, angleDiff(maxS, minS) / 2);
-      const swellOffset = angleDiff(swellDir, centerS);
-      const swellExposure = swellOffset <= halfWidth ? Math.cos((swellOffset / halfWidth) * (Math.PI / 2)) * 0.6 + 0.4 : 0.25;
+      const swellOffset = Number.isFinite(swellDir) ? angleDiff(swellDir, centerS) : 0;
+      const swellExposure = swellOffset <= halfWidth
+        ? Math.cos((swellOffset / halfWidth) * (Math.PI / 2)) * 0.6 + 0.4
+        : 0.25;
 
       const rawEnergy = waveHeight * waveHeight * wavePeriod;
       const energyScore = Math.min(1, rawEnergy / 18) * swellExposure;
 
+      const windSpd = Number.isFinite(windSpeed) ? windSpeed : 0;
       const shelterFactor = getShelterFactor(windDir, spot.shelterSectors);
-      const effectiveWind = windSpeed * shelterFactor;
+      const effectiveWind = windSpd * shelterFactor;
 
-      const offshoreIdealDir = (spot.beachFacing + 180) % 360;
-      const windAlignment = Math.cos((angleDiff(windDir, offshoreIdealDir) * Math.PI) / 180);
+      // 오타 수정: spot.beachFacing -> spot.beachAngle
+      const offshoreIdealDir = (spot.beachAngle + 180) % 360;
+      const windAlignment = Number.isFinite(windDir)
+        ? Math.cos((angleDiff(windDir, offshoreIdealDir) * Math.PI) / 180)
+        : 0;
 
-      let windQuality = 0.6 + 0.4 * windAlignment;
-      if (effectiveWind > 7) windQuality *= Math.max(0.3, 1 - (effectiveWind - 7) * 0.1);
+      let windQuality = 0.5 + 0.5 * windAlignment;
+      const windDiff = Number.isFinite(windDir) ? angleDiff(windDir, spot.beachAngle) : 90;
+
+      if (windDiff <= 50 && effectiveWind >= 5) {
+        windQuality *= 0.2;
+      } else if (effectiveWind > 7) {
+        windQuality *= Math.max(0.25, 1 - (effectiveWind - 7) * 0.1);
+      }
       if (effectiveWind < 2.5) windQuality = Math.max(windQuality, 0.92);
 
-      return Math.round(Math.max(0, Math.min(100, (0.65 * energyScore + 0.35 * (energyScore * windQuality)) * 100)));
+      return Math.round(Math.max(0, Math.min(100, (0.5 * energyScore + 0.5 * (energyScore * windQuality)) * 100)));
     }
 
-    function getWindBias(windDeg, beachAngle) {
-      if (windDeg == null || !Number.isFinite(windDeg)) return { score: 0, label: "-", css: "" };
-      const radDiff = ((windDeg - beachAngle) * Math.PI) / 180;
-      const cosDiff = Math.cos(radDiff);
-      const diff = Math.abs((((windDeg - beachAngle) % 360) + 540) % 360 - 180);
-      const score = Math.round(cosDiff * 50);
+    // 청주 출발 기준 결정기
+    function evaluateDeparture(spot, waveHeight, wavePeriod, windSpeed, biasLabel, score) {
+      if (score < 0) return { code: "PASS", label: "🔴 데이터 없음", css: "decision-pass", reason: "예보 데이터를 불러오지 못했습니다." };
 
-      if (diff <= 50) return { score: score, label: "Offshore", css: "bias-offshore" };
-      if (diff >= 130) return { score: score, label: "Onshore", css: "bias-onshore" };
-      return { score: score, label: "Sideshore", css: "bias-sideshore" };
+      const reasons = [];
+      if (biasLabel === "Onshore" && windSpeed >= 6) reasons.push("강한 온쇼어로 파도 면이 깨질 가능성");
+      if (waveHeight < 0.7) reasons.push("파고 낮음");
+      if (wavePeriod < 6) reasons.push("주기 짧음");
+      if (windSpeed > 9) reasons.push("풍속 강함");
+
+      if (score >= 60 && biasLabel !== "Onshore") {
+        return { code: "GO", label: "🟢 지금 출발", css: "decision-go", reason: `청주 이동 약 ${spot.driveHours}h 대비 양호한 컨디션` };
+      }
+      if (score >= 35 && !(biasLabel === "Onshore" && windSpeed >= 7)) {
+        const suffix = reasons.length ? ` (${reasons.join(", ")})` : "";
+        return { code: "WAIT", label: "🟡 조건 확인", css: "decision-wait", reason: `3시간 뒤 바람·주기 재확인 권장${suffix}` };
+      }
+      const suffix = reasons.length ? reasons.join(", ") : "이동 대비 컨디션 부족";
+      return { code: "PASS", label: "🔴 오늘은 패스", css: "decision-pass", reason: `청주 이동 약 ${spot.driveHours}h 대비 비추천 · ${suffix}` };
     }
 
     function getTideEstimate(lon, hoursToAdd = 0) {
@@ -371,15 +426,10 @@
     }
 
     function toggleFavorite(spotId) {
-      let favorites = getFavorites();
+      const favorites = getFavorites();
       const index = favorites.indexOf(spotId);
-
-      if (index > -1) {
-        favorites.splice(index, 1);
-      } else {
-        favorites.push(spotId);
-      }
-
+      if (index > -1) favorites.splice(index, 1);
+      else favorites.push(spotId);
       localStorage.setItem('surf_favorites', JSON.stringify(favorites));
       renderCards();
     }
@@ -459,25 +509,32 @@
           const waveCompass = degToCompass(mRes.current?.wave_direction);
           const windBias = getWindBias(compass.deg, loc.beachAngle);
 
-          const waveVal = safeNumber(mRes.current?.wave_height, 1);
-          const perVal = safeNumber(mRes.current?.wave_period, 1);
-          const windVal = safeNumber(wRes.current?.wind_speed_10m, 1);
-          const score = calcRideabilityScore(loc, mRes.current?.wave_height, mRes.current?.wave_period, mRes.current?.wave_direction, wRes.current?.wind_speed_10m, wRes.current?.wind_direction_10m);
+          const rawWave = Number(mRes.current?.wave_height);
+          const rawPeriod = Number(mRes.current?.wave_period);
+          const rawWind = Number(wRes.current?.wind_speed_10m);
+          const score = calcRideabilityScore(loc, rawWave, rawPeriod, mRes.current?.wave_direction, rawWind, wRes.current?.wind_direction_10m);
+          const decision = evaluateDeparture(loc, rawWave, rawPeriod, rawWind, windBias.label, score);
 
           return {
             ...loc,
-            wave: waveVal,
-            period: perVal,
+            wave: safeNumber(rawWave, 1),
+            period: safeNumber(rawPeriod, 1),
             temp: safeNumber(mRes.current?.sea_surface_temperature, 1),
-            wind: windVal,
+            wind: safeNumber(rawWind, 1),
             windCompassIcon: compass.arr,
             waveCompassIcon: waveCompass.arr,
             bias: windBias,
             tide: getTideEstimate(loc.lon),
-            score: score
+            score,
+            decision
           };
         } catch {
-          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", windCompassIcon: "-", waveCompassIcon: "-", bias: { score: 0, label: "-", css: "" }, tide: "-", score: -1 };
+          return {
+            ...loc, wave: "-", period: "-", temp: "-", wind: "-",
+            windCompassIcon: "-", waveCompassIcon: "-",
+            bias: { score: 0, label: "-", css: "" }, tide: "-", score: -1,
+            decision: evaluateDeparture(loc, NaN, NaN, NaN, "-", -1)
+          };
         }
       }));
 
@@ -509,9 +566,14 @@
       document.getElementById("bestName").textContent = overallBestSpot.name;
       document.getElementById("bestSub").textContent = overallBestSpot.sub;
       document.getElementById("bestWave").textContent = `${overallBestSpot.wave}m`;
+      document.getElementById("bestScore").textContent = `점수 ${overallBestSpot.score} · 클릭 시 상세 예보`;
       document.getElementById("bestTemp").textContent = overallBestSpot.temp !== "-" ? `${overallBestSpot.temp}℃` : "-";
       document.getElementById("bestTide").textContent = overallBestSpot.tide;
       document.getElementById("bestWind").textContent = overallBestSpot.wind !== "-" ? `${overallBestSpot.wind}m/s (${overallBestSpot.windCompassIcon})` : "-";
+
+      const box = document.getElementById("bestDecision");
+      box.className = `decision-box ${overallBestSpot.decision.css}`;
+      box.textContent = `${overallBestSpot.decision.label} — ${overallBestSpot.decision.reason}`;
 
       banner.onclick = () => openHourly(overallBestSpot);
       banner.style.display = "block";
@@ -537,7 +599,6 @@
       container.replaceChildren();
 
       const favorites = getFavorites();
-
       const filtered = activeRegion === "all"
         ? cachedResults
         : cachedResults.filter(item => item.region === activeRegion);
@@ -567,9 +628,10 @@
         };
 
         const biasTag = el("span", `tag ${item.bias.css}`, item.bias.label);
-
         tagsAndFav.append(biasTag, favBtn);
         header.appendChild(tagsAndFav);
+
+        const chip = el("div", `decision-chip ${item.decision.css}`, `${item.decision.label} (${item.score})`);
 
         const metaList = el("div", "meta-list");
         metaList.appendChild(elDetail("수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
@@ -579,6 +641,7 @@
         card.append(
           header,
           el("div", "name", item.name),
+          chip,
           el("div", "wave", `${item.wave}m`),
           el("div", "label", "파고"),
           metaList
@@ -628,6 +691,7 @@
         popupContent.innerHTML = `
           <div class="map-popup-title">${item.sub} ${item.name}</div>
           <div class="map-popup-meta">
+            ${item.decision.label} (점수 ${item.score})<br>
             파고: ${item.wave}m | 파향: ${item.waveCompassIcon}<br>
             바람: ${item.wind}m/s (${item.windCompassIcon}) | ${item.bias.label}
           </div>
