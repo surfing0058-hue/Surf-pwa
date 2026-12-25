@@ -19,7 +19,7 @@
       min-height: 100vh;
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
       color: #fff;
-      padding: 24px 16px 40px;
+      padding: 50px 16px 40px;
     }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
     header h1 { font-size: 22px; font-weight: 700; }
@@ -82,17 +82,6 @@
     }
     .card:active { transform: scale(0.97); }
 
-    /* 베스트 스팟 강조 카드 */
-    .card.featured {
-      grid-column: 1 / -1;
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(29, 78, 216, 0.25));
-      border: 2px solid rgba(56, 189, 248, 0.65);
-      padding: 22px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-    }
-    .card.featured .wave { font-size: 34px; color: #38bdf8; }
-    .card.featured .name { font-size: 22px; }
-
     .card-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 6px; }
     .sub { font-size: 11px; color: #7dd3fc; }
     
@@ -101,8 +90,6 @@
     .bias-offshore { background: rgba(34, 197, 94, 0.25); color: #86efac; }
     .bias-onshore { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
     .bias-sideshore { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
-    
-    .tag-best { background: rgba(234, 179, 8, 0.35); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.5); }
 
     .name { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
     .wave { font-size: 28px; font-weight: 800; line-height: 1.1; margin-bottom: 2px; }
@@ -227,17 +214,16 @@
     function degToCompass(deg) {
       const n = Number(deg);
       if (deg == null || !Number.isFinite(n)) return { label: "-", arr: "", deg: null };
-      const dirs = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
       const arrows = ["↓", "↙", "←", "↖", "↑", "↗", "→", "↘"];
       const idx = Math.round((((n % 360) + 360) % 360) / 45) % 8;
-      return { label: dirs[idx], arr: arrows[idx], deg: n };
+      return { arr: arrows[idx], deg: n };
     }
 
     function getWindBias(windDeg, beachAngle) {
       if (windDeg == null) return { score: 0, label: "-", css: "" };
       let diff = Math.abs((((windDeg - beachAngle) % 360) + 540) % 360 - 180);
       if (diff <= 50) return { score: 50, label: "Offshore", css: "bias-offshore" };
-      if (diff >= 130) return { score: 0, label: "Onshore", css: "bias-onshore" };
+      if (diff >= 130) return { score: -20, label: "Onshore", css: "bias-onshore" };
       return { score: 10, label: "Sideshore", css: "bias-sideshore" };
     }
 
@@ -252,9 +238,14 @@
       return "밀물";
     }
 
-    function calculateScore(wave, period, windBiasScore) {
+    function calculateScore(wave, period, windBiasScore, windSpeed) {
       if (wave === "-" || period === "-") return -1;
-      return (Number(wave) * 10) + (Number(period) * 2) + windBiasScore;
+      let score = (Number(wave) * 10) + (Number(period) * 2) + windBiasScore;
+      // 온쇼어 바람이 강할 경우 파도가 깨지므로 추가 감점
+      if (windBiasScore < 0 && Number(windSpeed) > 7) {
+        score -= 15;
+      }
+      return score;
     }
 
     function el(tag, className, text) {
@@ -289,14 +280,15 @@
           
           const waveVal = safeNumber(mRes.current?.wave_height, 1);
           const perVal = safeNumber(mRes.current?.wave_period, 1);
-          const score = calculateScore(waveVal, perVal, windBias.score);
+          const windVal = safeNumber(wRes.current?.wind_speed_10m, 1);
+          const score = calculateScore(waveVal, perVal, windBias.score, windVal);
 
           return {
             ...loc,
             wave: waveVal,
             period: perVal,
             temp: safeNumber(mRes.current?.sea_surface_temperature, 1),
-            wind: safeNumber(wRes.current?.wind_speed_10m, 1),
+            wind: windVal,
             bias: windBias,
             compassIcon: compass.arr,
             tide: getTideEstimate(loc.lon),
@@ -367,17 +359,13 @@
         : cachedResults.filter(item => item.region === activeRegion);
 
       filtered.forEach((item) => {
-        const isOverallBest = overallBestSpot && item.id === overallBestSpot.id && item.score > 0;
-        const card = el("div", `card ${isOverallBest ? "featured" : ""}`);
+        const card = el("div", "card");
         
         const header = el("div", "card-header");
         header.appendChild(el("div", "sub", item.sub));
         
         const tags = el("div", "tags");
-        if (isOverallBest) {
-          tags.appendChild(el("span", "tag tag-best", "★ TOP BEST"));
-        }
-        tags.appendChild(el("span", `tag tag-bias ${item.bias.css}`, item.bias.label));
+        tags.appendChild(el("span", `tag ${item.bias.css}`, item.bias.label));
         header.appendChild(tags);
 
         const metaList = el("div", "meta-list");
@@ -476,7 +464,6 @@
         tbody.replaceChildren();
         let count = 0;
 
-        // 3시간 단위 (i += 3)
         for (let i = 0; i < times.length && count < 8; i += 3) {
           const t = new Date(times[i]);
           if (Number.isNaN(t.getTime()) || t < now) continue;
