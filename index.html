@@ -15,69 +15,209 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
     html, body { overscroll-behavior-y: contain; }
     body {
-      min-height: 100vh;
-      color: #fff;
-      padding: 44px 16px 40px;
-      position: relative;
-      overflow-x: hidden;
+      min-height: 100vh; color: #fff; padding: 44px 16px 40px;
+      position: relative; overflow-x: hidden;
       background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
     }
-
-    /* Pull-to-Refresh */
     .ptr-indicator {
-      position: fixed;
-      top: 10px;
-      left: 50%;
-      transform: translate(-50%, -80px);
-      z-index: 200;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(15, 32, 39, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.55);
-      color: #e0f2fe;
-      font-size: 12px;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
-      transition: transform 0.2s ease, opacity 0.2s ease;
+      position: fixed; top: 10px; left: 50%; transform: translate(-50%, -80px);
+      z-index: 200; display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(15, 32, 39, 0.92); border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #e0f2fe; font-size: 12px; font-weight: 700; opacity: 0;
+      pointer-events: none; transition: transform 0.2s ease, opacity 0.2s ease;
     }
     .ptr-indicator.visible { opacity: 1; }
     .ptr-indicator.refreshing .ptr-icon { animation: spin 0.8s linear infinite; }
     .ptr-icon { display: inline-block; transition: transform 0.15s ease; }
 
-    /* 헤더: 최소 구성 */
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 18px;
-    }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
     .brand h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
     .brand span { display: block; font-size: 12px; color: #94a3b8; margin-top: 2px; }
     .header-actions { display: flex; gap: 8px; }
     .icon-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.08);
-      color: #e0f2fe;
-      font-size: 17px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      width: 38px; height: 38px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.08);
+      color: #e0f2fe; font-size: 17px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .icon-btn:active { transform: scale(0.95); }
     .icon-btn.spinning { animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* 접이식 설정 패널 */
     .settings-panel {
-      display: none;
-      margin-bottom: 16px;
-      padding: 14px;
-      border-radius: 16
+      display: none; margin-bottom: 16px; padding: 14px; border-radius: 16px;
+      background: rgba(15, 32, 39, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+      gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    }
+    .settings-panel.open { display: flex; }
+    .settings-group { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; }
+    .pill-btn, .interval-select {
+      padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.15); color: #e0f2fe; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pill-btn.active-loc { background: rgba(34, 197, 94, 0.22); border-color: rgba(74, 222, 128, 0.55); color: #bbf7d0; }
+    .interval-select option { background: #0f2027; color: #fff; }
+
+    .total-best {
+      background: linear-gradient(135deg, rgba(234, 179, 8, 0.22), rgba(56, 189, 248, 0.22));
+      border: 1.5px solid rgba(234, 179, 8, 0.55); border-radius: 18px;
+      padding: 18px; margin-bottom: 18px; cursor: pointer;
+    }
+    .best-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .best-eyebrow { font-size: 11px; font-weight: 800; color: #facc15; letter-spacing: 0.06em; }
+    .decision-badge { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(15, 32, 39, 0.55); }
+    .decision-go { color: #86efac; border: 1px solid rgba(74, 222, 128, 0.45); }
+    .decision-wait { color: #fde68a; border: 1px solid rgba(250, 204, 21, 0.45); }
+    .decision-pass { color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.45); }
+    .best-main { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .best-name { font-size: 26px; font-weight: 800; }
+    .best-wave { font-size: 30px; font-weight: 800; color: #38bdf8; }
+    .best-sub { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+    .best-reason { font-size: 13px; color: #e0f2fe; margin-top: 10px; }
+    .best-compact-meta { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+    .tab-btn {
+      background: rgba(255, 255, 255, 0.09); border: none; color: #94a3b8;
+      padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .tab-btn.active { background: #38bdf8; color: #0f2027; }
+
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .card {
+      background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px; padding: 15px; cursor: pointer; backdrop-filter: blur(10px);
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 118px;
+    }
+    .card:active { transform: scale(0.97); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .name { font-size: 18px; font-weight: 800; }
+    .sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .tag { font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 999px; white-space: nowrap; }
+    .bias-offshore { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+    .bias-onshore { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .bias-sideshore { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+    .card-bottom { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; }
+    .wave { font-size: 27px; font-weight: 800; color: #fff; line-height: 1; }
+    .status-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+    .dot-go { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.7); }
+    .dot-wait { background: #facc15; box-shadow: 0 0 8px rgba(250, 204, 21, 0.7); }
+    .dot-pass { border: 1.5px solid rgba(248, 113, 113, 0.7); background: transparent; }
+
+    #mapView { display: none; width: 100%; height: 460px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14); }
+    #mapView.active { display: block; }
+
+    #weekly-forecast {
+      margin-top: 20px; background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 14px;
+    }
+    .weekly-header { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 10px; color: #cbd5e1; }
+    .forecast-grid { display: grid; grid-template-columns: repeat(7, minmax(74px, 1fr)); gap: 8px; overflow-x: auto; }
+    .forecast-card { background: rgba(15, 32, 39, 0.5); border-radius: 12px; padding: 9px 6px; text-align: center; font-size: 12px; }
+    .forecast-wave { color: #38bdf8; font-weight: 700; margin-top: 4px; }
+
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #0f2027; border-radius: 18px; width: 100%; max-width: 480px;
+      max-height: 82vh; overflow-y: auto; padding: 16px; border: 1px solid rgba(255,255,255,0.15);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .modal-summary { font-size: 12px; color: #cbd5e1; margin-bottom: 12px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.06); }
+    .close-btn { background: rgba(255,255,255,0.15); border: none; color: #fff; padding: 6px 12px; border-radius: 10px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 5px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    th { color: #7dd3fc; position: sticky; top: 0; background: #0f2027; }
+    td.wind-cell { color: #fde68a; }
+  </style>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+  <div class="ptr-indicator" id="ptrIndicator" aria-live="polite">
+    <span class="ptr-icon" id="ptrIcon">↓</span>
+    <span id="ptrText">당겨서 새로고침</span>
+  </div>
+
+  <header>
+    <div class="brand">
+      <h1>🌊 실시간 파도</h1>
+      <span id="updated">불러오는 중...</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="설정 열기">⚙</button>
+      <button class="icon-btn" id="refreshBtn" type="button" aria-label="새로고침">↻</button>
+    </div>
+  </header>
+
+  <section class="settings-panel" id="settingsPanel">
+    <div class="settings-group">
+      <span>출발 기준</span>
+      <button class="pill-btn" id="locBtn" type="button">📍 청주 기준</button>
+    </div>
+    <div class="settings-group">
+      <span>자동 갱신</span>
+      <select class="interval-select" id="intervalSelect" aria-label="자동 갱신 주기">
+        <option value="0">수동</option>
+        <option value="60000">1분</option>
+        <option value="180000">3분</option>
+        <option value="300000" selected>5분</option>
+        <option value="600000">10분</option>
+      </select>
+    </div>
+  </section>
+
+  <div class="total-best" id="totalBest" style="display:none;">
+    <div class="best-top">
+      <span class="best-eyebrow">★ TODAY BEST</span>
+      <span class="decision-badge" id="bestBadge">-</span>
+    </div>
+    <div class="best-main">
+      <div>
+        <div class="best-name" id="bestName">-</div>
+        <div class="best-sub" id="bestSub">-</div>
+      </div>
+      <div class="best-wave" id="bestWave">-m</div>
+    </div>
+    <div class="best-reason" id="bestReason">-</div>
+    <div class="best-compact-meta" id="bestMeta">-</div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab-btn active" data-region="gangwon">강원</button>
+    <button class="tab-btn" data-region="gyeongbuk">경북</button>
+    <button class="tab-btn" data-region="ulsan">울산</button>
+    <button class="tab-btn" data-region="busan">부산</button>
+    <button class="tab-btn" data-region="chungnam">충남</button>
+    <button class="tab-btn" data-region="map">지도</button>
+  </div>
+
+  <div class="grid" id="cards"></div>
+  <div id="mapView"></div>
+
+  <section id="weekly-forecast">
+    <div class="weekly-header">
+      <span>주간 예보</span>
+      <span id="weeklySpotLabel">-</span>
+    </div>
+    <div class="forecast-grid" id="forecast-container"></div>
+  </section>
+
+  <div class="modal-bg" id="modalBg" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">3시간 예보</h2>
+        <button class="close-btn" id="closeBtn" type="button">닫기</button>
+      </div>
+      <div class="modal-summary" id="modalSummary">-</div>
+      <table>
+        <thead>
+          <tr><th>시간</th><th>파고</th><th>주기</th><th>풍속</th><th>풍향</th><th>파향</th></tr>
+        </thead>
+        <tbody id="hourlyBody"></tbody>
+      </table>
+    </div>
+  </div>
