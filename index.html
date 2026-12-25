@@ -1,4 +1,3 @@
-<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -172,6 +171,13 @@
       return node;
     }
 
+    function elDetail(label, val) {
+      const row = el("div", "detail");
+      row.appendChild(el("span", "", label));
+      row.appendChild(el("span", "val", val));
+      return row;
+    }
+
     async function fetchJson(url) {
       const res = await fetch(url, { mode: "cors", credentials: "omit", cache: "no-store" });
       if (!res.ok) throw new Error("API 오류");
@@ -185,7 +191,7 @@
       const results = await Promise.all(locations.map(async (loc) => {
         try {
           const [mRes, wRes] = await Promise.all([
-            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,water_temperature_surface`),
+            fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${loc.lat}&longitude=${loc.lon}&current=wave_height,wave_period,sea_surface_temperature`),
             fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`)
           ]);
           const compass = degToCompass(wRes.current?.wind_direction_10m);
@@ -193,7 +199,7 @@
             ...loc,
             wave: safeNumber(mRes.current?.wave_height, 1),
             period: safeNumber(mRes.current?.wave_period, 1),
-            temp: safeNumber(mRes.current?.water_temperature_surface, 1),
+            temp: safeNumber(mRes.current?.sea_surface_temperature, 1),
             wind: safeNumber(wRes.current?.wind_speed_10m, 1),
             bias: getWindBias(compass.deg, loc.beachAngle),
             compass: `${compass.arr} ${compass.label}`,
@@ -212,9 +218,9 @@
         header.appendChild(badge);
 
         const metaList = el("div", "meta-list");
-        metaList.appendChild(el("div", "detail", "수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
-        metaList.appendChild(el("div", "detail", "조석", item.tide));
-        metaList.appendChild(el("div", "detail", "바람", item.wind !== "-" ? `${item.wind}m/s (${item.compass})` : "-"));
+        metaList.appendChild(elDetail("수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
+        metaList.appendChild(elDetail("조석", item.tide));
+        metaList.appendChild(elDetail("바람", item.wind !== "-" ? `${item.wind}m/s (${item.compass})` : "-"));
 
         card.append(
           header,
@@ -318,3 +324,4 @@
   </script>
 </body>
 </html>
+```[span_0](end_span)
