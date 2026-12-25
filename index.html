@@ -1,8 +1,9 @@
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://marine-api.open-meteo.com https://api.open-meteo.com; frame-src https://www.youtube.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://marine-api.open-meteo.com https://api.open-meteo.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' https://images.unsplash.com data:; object-src 'none'; base-uri 'self';" />
   <meta name="referrer" content="no-referrer" />
   <title>서핑 파도 예보</title>
   <link rel="manifest" href="./manifest.json" />
@@ -22,24 +23,22 @@
     header h1 { font-size: 20px; font-weight: 700; }
     header span { font-size: 12px; opacity: 0.7; }
 
-    .video-container {
+    /* 서핑 이미지 배너 */
+    .hero-banner {
       width: 100%;
-      height: 0;
-      padding-bottom: 56.25%;
+      height: 200px;
       position: relative;
       margin-bottom: 24px;
       border-radius: 14px;
       overflow: hidden;
       box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      background: #000;
+      background: #1e3c72;
     }
-    .video-container iframe {
-      position: absolute;
-      top: 0;
-      left: 0;
+    .hero-banner img {
       width: 100%;
       height: 100%;
-      border: none;
+      object-fit: cover;
+      display: block;
     }
 
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
@@ -95,13 +94,9 @@
     <span id="updated">불러오는 중...</span>
   </header>
 
-  <div class="video-container">
-    <iframe 
-      src="https://www.youtube.com/embed/NBZdNZYF1gI?autoplay=1&mute=1&loop=1&playlist=NBZdNZYF1gI" 
-      title="부산 송정 해수욕장 실시간 라이브"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-      allowfullscreen>
-    </iframe>
+  <!-- 서핑 이미지 배너 -->
+  <div class="hero-banner">
+    <img src="https://images.unsplash.com/photo-1502680390469-be75c86b636f?auto=format&fit=crop&w=1200&q=80" alt="서핑 베너">
   </div>
 
   <div class="grid" id="cards"></div>
@@ -324,4 +319,3 @@
   </script>
 </body>
 </html>
-```[span_0](end_span)
