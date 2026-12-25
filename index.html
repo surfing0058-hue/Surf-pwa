@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://marine-api.open-meteo.com https://api.open-meteo.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' https://images.unsplash.com data:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://marine-api.open-meteo.com https://api.open-meteo.com https://{s}.tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://unpkg.com; script-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' https://images.unsplash.com https://*.tile.openstreetmap.org data:; object-src 'none'; base-uri 'self';" />
   <meta name="referrer" content="no-referrer" />
   <title>서핑 파도 예보</title>
   <link rel="manifest" href="./manifest.json" />
@@ -11,6 +11,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="파도예보" />
   <meta name="theme-color" content="#0f2027" />
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
     body {
@@ -23,7 +25,7 @@
     header h1 { font-size: 22px; font-weight: 700; }
     header span { font-size: 12px; opacity: 0.7; }
 
-    /* 전국 베스트 스팟 상단 카드 */
+    /* 전국 베스트 스팟 상단 배너 */
     .total-best {
       background: linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(56, 189, 248, 0.25));
       border: 1.5px solid rgba(234, 179, 8, 0.6);
@@ -60,6 +62,13 @@
 
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
     
+    /* 지도 뷰어 */
+    #mapView { display: none; width: 100%; height: 500px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15); }
+    #mapView.active { display: block; }
+    .leaflet-container { font-family: -apple-system, BlinkMacSystemFont, sans-serif !important; background: #0f2027 !important; }
+    .map-popup-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; color: #0f2027; }
+    .map-popup-meta { font-size: 12px; color: #475569; line-height: 1.4; }
+
     /* 일반 카드 */
     .card {
       background: rgba(255, 255, 255, 0.1);
@@ -122,8 +131,10 @@
     th, td { padding: 10px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); }
     th { color: #7dd3fc; font-weight: 600; position: sticky; top: 0; background: #0f2027; }
     td.wind-cell { color: #fde68a; }
-    td.dir-cell { color: #7dd3fc; }
+    td.dir-cell { color: #7dd3fc; font-size: 15px; }
   </style>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body>
   <header>
@@ -159,14 +170,16 @@
     <button class="tab-btn" data-region="ulsan">울산</button>
     <button class="tab-btn" data-region="busan">부산</button>
     <button class="tab-btn" data-region="chungnam">충남</button>
+    <button class="tab-btn" data-region="map">🌊 지도</button>
   </div>
 
   <div class="grid" id="cards"></div>
+  <div id="mapView"></div>
 
   <div class="modal-bg" id="modalBg" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="modalTitle">24시간 예보</h2>
+        <h2 id="modalTitle">3시간 예보</h2>
         <button class="close-btn" id="closeBtn" type="button">닫기</button>
       </div>
       <table>
@@ -187,6 +200,7 @@
       { id: "gisamun", name: "기사문", sub: "강원 양양", region: "gangwon", lat: 38.0772, lon: 128.6190, beachAngle: 70 },
       { id: "ingu", name: "인구", sub: "강원 양양", region: "gangwon", lat: 38.0163, lon: 128.6277, beachAngle: 70 },
       { id: "namae3", name: "남애3리", sub: "강원 양양", region: "gangwon", lat: 37.9945, lon: 128.6368, beachAngle: 70 },
+      { id: "jukdo", name: "죽도", sub: "강원 양양", region: "gangwon", lat: 37.9719, lon: 128.6384, beachAngle: 70 },
       { id: "geunjin", name: "금진", sub: "강원 강릉", region: "gangwon", lat: 37.6698, lon: 128.9837, beachAngle: 90 },
       { id: "yeongjin", name: "영진", sub: "강원 강릉", region: "gangwon", lat: 37.8354, lon: 128.8752, beachAngle: 90 },
       { id: "daejin", name: "대진", sub: "강원 동해", region: "gangwon", lat: 37.4764, lon: 129.1356, beachAngle: 90 },
@@ -202,6 +216,8 @@
     let activeRegion = "all";
     let cachedResults = [];
     let overallBestSpot = null;
+    let map = null;
+    let markers = [];
 
     function safeNumber(val, digits = 1) {
       const n = Number(val);
@@ -282,12 +298,12 @@
             temp: safeNumber(mRes.current?.sea_surface_temperature, 1),
             wind: safeNumber(wRes.current?.wind_speed_10m, 1),
             bias: windBias,
-            compass: `${compass.arr} ${compass.label}`,
+            compassIcon: compass.arr,
             tide: getTideEstimate(loc.lon),
             score: score
           };
         } catch {
-          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { score: 0, label: "-", css: "" }, compass: "-", tide: "-", score: -1 };
+          return { ...loc, wave: "-", period: "-", temp: "-", wind: "-", bias: { score: 0, label: "-", css: "" }, compassIcon: "-", tide: "-", score: -1 };
         }
       }));
 
@@ -302,7 +318,7 @@
       });
 
       renderTotalBest();
-      renderCards();
+      renderActiveView();
 
       const now = new Date();
       document.getElementById("updated").textContent =
@@ -321,10 +337,25 @@
       document.getElementById("bestWave").textContent = `${overallBestSpot.wave}m`;
       document.getElementById("bestTemp").textContent = overallBestSpot.temp !== "-" ? `${overallBestSpot.temp}℃` : "-";
       document.getElementById("bestTide").textContent = overallBestSpot.tide;
-      document.getElementById("bestWind").textContent = overallBestSpot.wind !== "-" ? `${overallBestSpot.wind}m/s (${overallBestSpot.compass})` : "-";
+      document.getElementById("bestWind").textContent = overallBestSpot.wind !== "-" ? `${overallBestSpot.wind}m/s (${overallBestSpot.compassIcon})` : "-";
 
       banner.onclick = () => openHourly(overallBestSpot);
       banner.style.display = "block";
+    }
+
+    function renderActiveView() {
+      const grid = document.getElementById("cards");
+      const mapView = document.getElementById("mapView");
+
+      if (activeRegion === "map") {
+        grid.style.display = "none";
+        mapView.classList.add("active");
+        initAndRenderMap();
+      } else {
+        grid.style.display = "grid";
+        mapView.classList.remove("active");
+        renderCards();
+      }
     }
 
     function renderCards() {
@@ -352,7 +383,7 @@
         const metaList = el("div", "meta-list");
         metaList.appendChild(elDetail("수온", item.temp !== "-" ? `${item.temp}℃` : "-"));
         metaList.appendChild(elDetail("조석", item.tide));
-        metaList.appendChild(elDetail("바람", item.wind !== "-" ? `${item.wind}m/s (${item.compass})` : "-"));
+        metaList.appendChild(elDetail("바람", item.wind !== "-" ? `${item.wind}m/s (${item.compassIcon})` : "-"));
 
         card.append(
           header,
@@ -363,6 +394,54 @@
         );
         card.addEventListener("click", () => openHourly(item));
         container.appendChild(card);
+      });
+    }
+
+    function initAndRenderMap() {
+      if (!map) {
+        map = L.map("mapView", { zoomControl: false }).setView([36.5, 128.5], 7);
+        L.control.zoom({ position: "topright" }).addTo(map);
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 18
+        }).addTo(map);
+
+        setTimeout(() => map.invalidateSize(), 150);
+      }
+
+      markers.forEach(m => m.remove());
+      markers = [];
+
+      cachedResults.forEach(item => {
+        const isOverallBest = overallBestSpot && item.id === overallBestSpot.id && item.score > 0;
+        const iconHtml = `
+          <div style="background: ${isOverallBest ? '#facc15' : '#38bdf8'}; color: #0f2027; font-weight: bold; border-radius: 999px; padding: 4px 8px; font-size: 11px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid #fff;">
+            ${item.name} ${item.wave}m
+          </div>
+        `;
+
+        const icon = L.divIcon({
+          html: iconHtml,
+          className: "",
+          iconSize: [40, 24],
+          iconAnchor: [20, 12]
+        });
+
+        const marker = L.marker([item.lat, item.lon], { icon }).addTo(map);
+        markers.push(marker);
+
+        const popupContent = document.createElement("div");
+        popupContent.innerHTML = `
+          <div class="map-popup-title">${item.sub} ${item.name}</div>
+          <div class="map-popup-meta">
+            파고: ${item.wave}m | 주기: ${item.period}s<br>
+            바람: ${item.wind}m/s (${item.compassIcon}) | ${item.bias.label}
+          </div>
+        `;
+
+        popupContent.addEventListener("click", () => openHourly(item));
+        marker.bindPopup(popupContent);
       });
     }
 
@@ -414,7 +493,7 @@
             waveCell,
             el("td", "", periods[i] != null ? `${safeNumber(periods[i], 1)}s` : "-"),
             el("td", "wind-cell", winds[i] != null ? `${safeNumber(winds[i], 1)}m/s` : "-"),
-            el("td", "dir-cell", degToCompass(dirs[i]).label)
+            el("td", "dir-cell", degToCompass(dirs[i]).arr)
           );
           tbody.appendChild(row);
           count++;
@@ -451,7 +530,7 @@
       document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
       e.target.classList.add("active");
       activeRegion = e.target.dataset.region;
-      renderCards();
+      renderActiveView();
     });
 
     if ("serviceWorker" in navigator) {
