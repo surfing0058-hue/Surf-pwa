@@ -266,22 +266,22 @@
     "use strict";
 
     const locations = Object.freeze([
-      { id: "mulchi", name: "물치", sub: "강원 양양", region: "gangwon", lat: 38.1064, lon: 128.6181, beachAngle: 70 },
-      { id: "seorak", name: "설악", sub: "강원 양양", region: "gangwon", lat: 38.1342, lon: 128.6091, beachAngle: 70 },
-      { id: "gisamun", name: "기사문", sub: "강원 양양", region: "gangwon", lat: 38.0772, lon: 128.6190, beachAngle: 70 },
-      { id: "ingu", name: "인구", sub: "강원 양양", region: "gangwon", lat: 38.0163, lon: 128.6277, beachAngle: 70 },
-      { id: "namae3", name: "남애3리", sub: "강원 양양", region: "gangwon", lat: 37.9945, lon: 128.6368, beachAngle: 70 },
-      { id: "jukdo", name: "죽도", sub: "강원 양양", region: "gangwon", lat: 37.9719, lon: 128.6384, beachAngle: 70 },
-      { id: "geunjin", name: "금진", sub: "강원 강릉", region: "gangwon", lat: 37.6698, lon: 128.9837, beachAngle: 90 },
-      { id: "yeongjin", name: "영진", sub: "강원 강릉", region: "gangwon", lat: 37.8354, lon: 128.8752, beachAngle: 90 },
-      { id: "daejin", name: "대진", sub: "강원 동해", region: "gangwon", lat: 37.4764, lon: 129.1356, beachAngle: 90 },
-      { id: "bujeong", name: "부흥", sub: "경북 영덕", region: "gyeongbuk", lat: 36.5742, lon: 129.3900, beachAngle: 90 },
-      { id: "sinhangman", name: "신항만", sub: "경북 포항", region: "gyeongbuk", lat: 36.1130, lon: 129.4140, beachAngle: 110 },
-      { id: "wolpo", name: "월포", sub: "경북 포항", region: "gyeongbuk", lat: 36.1924, lon: 129.3563, beachAngle: 110 },
-      { id: "nasa", name: "나사", sub: "울산", region: "ulsan", lat: 35.3901, lon: 129.3214, beachAngle: 135 },
-      { id: "jinha", name: "진하", sub: "울산", region: "ulsan", lat: 35.4542, lon: 129.3475, beachAngle: 135 },
-      { id: "dadaepo", name: "다대포", sub: "부산", region: "busan", lat: 35.0478, lon: 128.9660, beachAngle: 180 },
-      { id: "mallipo", name: "만리포", sub: "충남 태안", region: "chungnam", lat: 36.8016, lon: 126.1385, beachAngle: 270 }
+      { id: "mulchi", name: "물치", sub: "강원 양양", region: "gangwon", lat: 38.1064, lon: 128.6181, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
+      { id: "seorak", name: "설악", sub: "강원 양양", region: "gangwon", lat: 38.1342, lon: 128.6091, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.5}] },
+      { id: "gisamun", name: "기사문", sub: "강원 양양", region: "gangwon", lat: 38.0772, lon: 128.6190, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "ingu", name: "인구", sub: "강원 양양", region: "gangwon", lat: 38.0163, lon: 128.6277, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "namae3", name: "남애3리", sub: "강원 양양", region: "gangwon", lat: 37.9945, lon: 128.6368, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.45}] },
+      { id: "jukdo", name: "죽도", sub: "강원 양양", region: "gangwon", lat: 37.9719, lon: 128.6384, beachAngle: 70, swellWindow: [10, 130], shelterSectors: [{from: 200, to: 310, factor: 0.4}] },
+      { id: "geunjin", name: "금진", sub: "강원 강릉", region: "gangwon", lat: 37.6698, lon: 128.9837, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [{from: 210, to: 320, factor: 0.45}] },
+      { id: "yeongjin", name: "영진", sub: "강원 강릉", region: "gangwon", lat: 37.8354, lon: 128.8752, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "daejin", name: "대진", sub: "강원 동해", region: "gangwon", lat: 37.4764, lon: 129.1356, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "bujeong", name: "부흥", sub: "경북 영덕", region: "gyeongbuk", lat: 36.5742, lon: 129.3900, beachAngle: 90, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "sinhangman", name: "신항만", sub: "경북 포항", region: "gyeongbuk", lat: 36.1130, lon: 129.4140, beachAngle: 110, swellWindow: [20, 170], shelterSectors: [{from: 240, to: 360, factor: 0.4}] },
+      { id: "wolpo", name: "월포", sub: "경북 포항", region: "gyeongbuk", lat: 36.1924, lon: 129.3563, beachAngle: 110, swellWindow: [20, 170], shelterSectors: [] },
+      { id: "nasa", name: "나사", sub: "울산", region: "ulsan", lat: 35.3901, lon: 129.3214, beachAngle: 135, swellWindow: [40, 190], shelterSectors: [{from: 300, to: 50, factor: 0.5}] },
+      { id: "jinha", name: "진하", sub: "울산", region: "ulsan", lat: 35.4542, lon: 129.3475, beachAngle: 135, swellWindow: [40, 190], shelterSectors: [] },
+      { id: "dadaepo", name: "다대포", sub: "부산", region: "busan", lat: 35.0478, lon: 128.9660, beachAngle: 180, swellWindow: [90, 240], shelterSectors: [] },
+      { id: "mallipo", name: "만리포", sub: "충남 태안", region: "chungnam", lat: 36.8016, lon: 126.1385, beachAngle: 285, swellWindow: [220, 320], shelterSectors: [{from: 30, to: 140, factor: 0.55}] }
     ]);
 
     let activeRegion = "all";
@@ -302,6 +302,44 @@
       const arrows = ["↓", "↙", "←", "↖", "↑", "↗", "→", "↘"];
       const idx = Math.round((((n % 360) + 360) % 360) / 45) % 8;
       return { arr: arrows[idx], deg: n };
+    }
+
+    function angleDiff(a, b) {
+      const d = Math.abs(a - b) % 360;
+      return d > 180 ? 360 - d : d;
+    }
+
+    function getShelterFactor(windDir, sectors = []) {
+      for (const s of sectors) {
+        const inRange = s.from <= s.to ? windDir >= s.from && windDir <= s.to : windDir >= s.from || windDir <= s.to;
+        if (inRange) return s.factor;
+      }
+      return 1.0;
+    }
+
+    function calcRideabilityScore(spot, waveHeight, wavePeriod, swellDir, windSpeed, windDir) {
+      if (waveHeight < 0.4 || wavePeriod < 5) return 10;
+
+      const [minS, maxS] = spot.swellWindow || [0, 360];
+      const centerS = (minS + maxS) / 2;
+      const halfWidth = Math.max(15, angleDiff(maxS, minS) / 2);
+      const swellOffset = angleDiff(swellDir, centerS);
+      const swellExposure = swellOffset <= halfWidth ? Math.cos((swellOffset / halfWidth) * (Math.PI / 2)) * 0.6 + 0.4 : 0.25;
+
+      const rawEnergy = waveHeight * waveHeight * wavePeriod;
+      const energyScore = Math.min(1, rawEnergy / 18) * swellExposure;
+
+      const shelterFactor = getShelterFactor(windDir, spot.shelterSectors);
+      const effectiveWind = windSpeed * shelterFactor;
+
+      const offshoreIdealDir = (spot.beachFacing + 180) % 360;
+      const windAlignment = Math.cos((angleDiff(windDir, offshoreIdealDir) * Math.PI) / 180);
+
+      let windQuality = 0.6 + 0.4 * windAlignment;
+      if (effectiveWind > 7) windQuality *= Math.max(0.3, 1 - (effectiveWind - 7) * 0.1);
+      if (effectiveWind < 2.5) windQuality = Math.max(windQuality, 0.92);
+
+      return Math.round(Math.max(0, Math.min(100, (0.65 * energyScore + 0.35 * (energyScore * windQuality)) * 100)));
     }
 
     function getWindBias(windDeg, beachAngle) {
@@ -325,28 +363,6 @@
       if (cyclePos < 0.5) return "썰물";
       if (cyclePos < 0.75) return "간조";
       return "밀물";
-    }
-
-    function calculateScore(wave, period, windDeg, beachAngle, windSpeed) {
-      if (wave === "-" || period === "-" || windDeg == null || !Number.isFinite(windDeg)) {
-        return -1;
-      }
-
-      const waveScore = Number(wave) * 10;
-      const periodScore = Number(windSpeed > 0 ? period : 0) * 2;
-
-      const radDiff = ((windDeg - beachAngle) * Math.PI) / 180;
-      const cosDiff = Math.cos(radDiff);
-
-      let windScore = Math.round(cosDiff * 50);
-
-      if (cosDiff < 0 && Number(windSpeed) > 5) {
-        const onshorePenalty = Math.abs(cosDiff) * (Number(windSpeed) - 5) * 5;
-        windScore -= Math.round(onshorePenalty);
-      }
-
-      let finalScore = Math.round(waveScore + periodScore + windScore);
-      return Math.max(0, finalScore);
     }
 
     function getFavorites() {
@@ -446,7 +462,7 @@
           const waveVal = safeNumber(mRes.current?.wave_height, 1);
           const perVal = safeNumber(mRes.current?.wave_period, 1);
           const windVal = safeNumber(wRes.current?.wind_speed_10m, 1);
-          const score = calculateScore(waveVal, perVal, compass.deg, loc.beachAngle, windVal);
+          const score = calcRideabilityScore(loc, mRes.current?.wave_height, mRes.current?.wave_period, mRes.current?.wave_direction, wRes.current?.wind_speed_10m, wRes.current?.wind_direction_10m);
 
           return {
             ...loc,
