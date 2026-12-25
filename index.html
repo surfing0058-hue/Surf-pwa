@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -18,26 +19,34 @@
       color: #fff;
       padding: 24px 16px 40px;
     }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    header h1 { font-size: 20px; font-weight: 700; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    header h1 { font-size: 22px; font-weight: 700; }
     header span { font-size: 12px; opacity: 0.7; }
 
-    /* 서핑 이미지 배너 */
-    .hero-banner {
-      width: 100%;
-      height: 180px;
-      position: relative;
-      margin-bottom: 16px;
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      background: #1e3c72;
+    /* 전국 베스트 스팟 상단 카드 */
+    .total-best {
+      background: linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(56, 189, 248, 0.25));
+      border: 1.5px solid rgba(234, 179, 8, 0.6);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease;
     }
-    .hero-banner img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+    .total-best:active { transform: scale(0.98); }
+    .best-banner-title {
+      font-size: 11px; font-weight: 700; color: #facc15;
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .best-info { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+    .best-name { font-size: 24px; font-weight: 800; color: #fff; }
+    .best-sub { font-size: 13px; color: #94a3b8; }
+    .best-wave { font-size: 32px; font-weight: 800; color: #38bdf8; margin-left: auto; }
+    .best-meta {
+      display: flex; gap: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 10px; font-size: 12px; color: #e0f2fe;
     }
 
     /* 지역 필터 탭 */
@@ -122,9 +131,24 @@
     <span id="updated">불러오는 중...</span>
   </header>
 
-  <!-- 서핑 이미지 배너 -->
-  <div class="hero-banner">
-    <img src="https://images.unsplash.com/photo-1502680390469-be75c86b636f?auto=format&fit=crop&w=1200&q=80" alt="서핑 베너">
+  <!-- 전국 베스트 스팟 상단 배너 -->
+  <div class="total-best" id="totalBest" style="display: none;">
+    <div class="best-banner-title">
+      <span>★ TODAY NATIONAL BEST</span>
+      <span>클릭 시 상세 예보</span>
+    </div>
+    <div class="best-info">
+      <div>
+        <div class="best-name" id="bestName">-</div>
+        <div class="best-sub" id="bestSub">-</div>
+      </div>
+      <div class="best-wave" id="bestWave">-m</div>
+    </div>
+    <div class="best-meta">
+      <span>수온: <strong id="bestTemp">-</strong></span>
+      <span>조석: <strong id="bestTide">-</strong></span>
+      <span>바람: <strong id="bestWind">-</strong></span>
+    </div>
   </div>
 
   <!-- 지역 필터 탭 -->
@@ -177,6 +201,7 @@
 
     let activeRegion = "all";
     let cachedResults = [];
+    let overallBestSpot = null;
 
     function safeNumber(val, digits = 1) {
       const n = Number(val);
@@ -266,11 +291,40 @@
         }
       }));
 
+      // 전국 전체에서 최고 점수 스팟 찾기
+      let bestScore = -1;
+      overallBestSpot = null;
+      cachedResults.forEach(item => {
+        if (item.score > bestScore) {
+          bestScore = item.score;
+          overallBestSpot = item;
+        }
+      });
+
+      renderTotalBest();
       renderCards();
 
       const now = new Date();
       document.getElementById("updated").textContent =
         `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} 업데이트`;
+    }
+
+    function renderTotalBest() {
+      const banner = document.getElementById("totalBest");
+      if (!overallBestSpot || overallBestSpot.score <= 0) {
+        banner.style.display = "none";
+        return;
+      }
+
+      document.getElementById("bestName").textContent = overallBestSpot.name;
+      document.getElementById("bestSub").textContent = overallBestSpot.sub;
+      document.getElementById("bestWave").textContent = `${overallBestSpot.wave}m`;
+      document.getElementById("bestTemp").textContent = overallBestSpot.temp !== "-" ? `${overallBestSpot.temp}℃` : "-";
+      document.getElementById("bestTide").textContent = overallBestSpot.tide;
+      document.getElementById("bestWind").textContent = overallBestSpot.wind !== "-" ? `${overallBestSpot.wind}m/s (${overallBestSpot.compass})` : "-";
+
+      banner.onclick = () => openHourly(overallBestSpot);
+      banner.style.display = "block";
     }
 
     function renderCards() {
@@ -281,26 +335,16 @@
         ? cachedResults
         : cachedResults.filter(item => item.region === activeRegion);
 
-      // 현재 목록에서 최고 점수 스팟 찾기
-      let bestScore = -1;
-      let bestId = null;
-      filtered.forEach(item => {
-        if (item.score > bestScore) {
-          bestScore = item.score;
-          bestId = item.id;
-        }
-      });
-
       filtered.forEach((item) => {
-        const isBest = item.id === bestId && item.score > 0;
-        const card = el("div", `card ${isBest ? "featured" : ""}`);
+        const isOverallBest = overallBestSpot && item.id === overallBestSpot.id && item.score > 0;
+        const card = el("div", `card ${isOverallBest ? "featured" : ""}`);
         
         const header = el("div", "card-header");
         header.appendChild(el("div", "sub", item.sub));
         
         const tags = el("div", "tags");
-        if (isBest) {
-          tags.appendChild(el("span", "tag tag-best", "★ BEST SPOT"));
+        if (isOverallBest) {
+          tags.appendChild(el("span", "tag tag-best", "★ TOP BEST"));
         }
         tags.appendChild(el("span", `tag tag-bias ${item.bias.css}`, item.bias.label));
         header.appendChild(tags);
@@ -323,9 +367,10 @@
     }
 
     async function openHourly(loc) {
+      if (!loc) return;
       const title = document.getElementById("modalTitle");
       const tbody = document.getElementById("hourlyBody");
-      title.textContent = `🌊 ${loc.sub} ${loc.name} 24시간 예보`;
+      title.textContent = `🌊 ${loc.sub} ${loc.name} 3시간 예보`;
       tbody.replaceChildren();
 
       const loadingRow = el("tr");
