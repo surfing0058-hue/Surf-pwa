@@ -17,7 +17,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
     body {
       min-height: 100vh;
-      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
       color: #fff;
       padding: 50px 16px 40px;
       position: relative;
@@ -29,26 +28,24 @@
       z-index: -1;
       overflow: hidden;
       pointer-events: none;
-      background: linear-gradient(180deg, rgba(14, 116, 144, 0.35), rgba(15, 32, 39, 0.92));
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
     }
-    .wave-layer {
+    .wave-animation {
       position: absolute;
-      width: 220%;
-      height: 220%;
-      left: -60%;
-      top: 56%;
-      border-radius: 43%;
-      background: rgba(56, 189, 248, 0.14);
-      animation: waveSpin 16s linear infinite;
+      bottom: 15%;
+      left: -30%;
+      width: 320px;
+      height: 180px;
+      fill: #38bdf8;
+      opacity: 0.85;
+      animation: surfGlide 7s ease-in-out infinite;
     }
-    .wave-layer:nth-child(2) {
-      top: 63%;
-      background: rgba(255, 255, 255, 0.08);
-      animation-duration: 24s;
-      animation-direction: reverse;
-    }
-    @keyframes waveSpin {
-      to { transform: rotate(360deg); }
+    @keyframes surfGlide {
+      0% { transform: translateX(0) translateY(0) rotate(0deg); }
+      25% { transform: translateX(35vw) translateY(-25px) rotate(-6deg); }
+      50% { transform: translateX(65vw) translateY(0px) rotate(3deg); }
+      75% { transform: translateX(95vw) translateY(-15px) rotate(-3deg); }
+      100% { transform: translateX(125vw) translateY(0) rotate(0deg); }
     }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
     header h1 { font-size: 22px; font-weight: 700; }
@@ -100,14 +97,14 @@
 
     /* 일반 카드 */
     .card {
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.12);
       border-radius: 16px;
       padding: 16px;
       cursor: pointer;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
       transition: transform 0.15s ease;
       position: relative;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
     }
     .card:active { transform: scale(0.97); }
 
@@ -130,11 +127,11 @@
     /* 주간 파도 예보 섹션 */
     #weekly-forecast {
       margin-top: 24px;
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 18px;
       padding: 16px;
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
     }
     .weekly-header {
       display: flex;
@@ -153,7 +150,7 @@
       overflow-x: auto;
     }
     .forecast-card {
-      background: rgba(15, 32, 39, 0.45);
+      background: rgba(15, 32, 39, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 12px;
       padding: 10px 6px;
@@ -194,8 +191,13 @@
 </head>
 <body>
   <div class="wave-bg" aria-hidden="true">
-    <div class="wave-layer"></div>
-    <div class="wave-layer"></div>
+    <svg class="wave-animation" viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 0 90 Q 60 70 120 90 T 240 90 L 240 120 L 0 120 Z" opacity="0.35"/>
+      <path d="M 0 100 Q 80 85 160 100 T 240 100 L 240 120 L 0 120 Z" opacity="0.25"/>
+      <path d="M 100 65 Q 105 50 112 42 Q 118 50 123 65 L 118 60 L 112 68 L 106 60 Z"/>
+      <path d="M 90 75 Q 112 70 135 80" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+      <path d="M 70 80 Q 90 77 105 82" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    </svg>
   </div>
 
   <header>
