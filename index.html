@@ -177,7 +177,6 @@
     .forecast-card { background: rgba(15, 32, 39, 0.5); border-radius: 12px; padding: 9px 6px; text-align: center; font-size: 12px; }
     .forecast-wave { color: #38bdf8; font-weight: 700; margin-top: 4px; }
 
-    /* 상세 시트 모달 */
     .modal-bg {
       display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
       align-items: center; justify-content: center; padding: 0; z-index: 100;
@@ -353,6 +352,7 @@
 
   <div class="tabs" id="tabs">
     <button class="tab-btn" data-region="gangwon">강원</button>
+    <button class="tab-btn" data-region="uljin">울진</button>
     <button class="tab-btn" data-region="gyeongbuk">경북</button>
     <button class="tab-btn" data-region="ulsan">울산</button>
     <button class="tab-btn" data-region="busan">부산</button>
@@ -453,6 +453,7 @@
     const USER_LOC_STORAGE_KEY = "surf_user_location";
     const BOOKMARKS_STORAGE_KEY = "surf_bookmarked_spots";
     const OFFICIAL_ALERT_ENDPOINT = "/api/kma-warnings";
+    const DRIVE_TIME_ENDPOINT = "/api/drive-time";
     const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
     const MIN_REFRESH_GAP_MS = 10 * 1000;
     const PTR_THRESHOLD_PX = 75;
@@ -484,6 +485,7 @@
 
     const REGION_LABELS = {
       gangwon: "강원",
+      uljin: "울진",
       gyeongbuk: "경북",
       ulsan: "울산",
       busan: "부산",
@@ -500,6 +502,9 @@
       { id: "geunjin", name: "금진", sub: "강원 강릉", region: "gangwon", lat: 37.6698, lon: 128.9837, beachAngle: 90, driveHours: 2.7, swellWindow: [10, 150], shelterSectors: [{from: 210, to: 320, factor: 0.45}] },
       { id: "yeongjin", name: "영진", sub: "강원 강릉", region: "gangwon", lat: 37.8354, lon: 128.8752, beachAngle: 90, driveHours: 2.7, swellWindow: [10, 150], shelterSectors: [] },
       { id: "daejin", name: "대진", sub: "강원 동해", region: "gangwon", lat: 37.4764, lon: 129.1356, beachAngle: 90, driveHours: 2.8, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "nagok", name: "나곡", sub: "경북 울진", region: "uljin", lat: 37.0942, lon: 129.3733, beachAngle: 75, driveHours: 3.1, swellWindow: [10, 140], shelterSectors: [] },
+      { id: "mangyangjeong", name: "망양정", sub: "경북 울진", region: "uljin", lat: 36.9698, lon: 129.4139, beachAngle: 85, driveHours: 3.2, swellWindow: [10, 150], shelterSectors: [] },
+      { id: "hupo", name: "후포", sub: "경북 울진", region: "uljin", lat: 36.6808, lon: 129.4578, beachAngle: 95, driveHours: 3.3, swellWindow: [20, 160], shelterSectors: [] },
       { id: "bujeong", name: "부흥", sub: "경북 영덕", region: "gyeongbuk", lat: 36.5742, lon: 129.3900, beachAngle: 90, driveHours: 2.6, swellWindow: [10, 150], shelterSectors: [] },
       { id: "sinhangman", name: "신항만", sub: "경북 포항", region: "gyeongbuk", lat: 36.1130, lon: 129.4140, beachAngle: 110, driveHours: 2.7, swellWindow: [20, 170], shelterSectors: [{from: 240, to: 360, factor: 0.4}] },
       { id: "wolpo", name: "월포", sub: "경북 포항", region: "gyeongbuk", lat: 36.1924, lon: 129.3563, beachAngle: 110, driveHours: 2.7, swellWindow: [20, 170], shelterSectors: [] },
@@ -515,6 +520,7 @@
     let userLocation = loadSavedUserLocation(), map = null, markers = [];
     let isRefreshing = false, lastUpdatedAt = 0, autoRefreshTimer = null;
     let bookmarkedIds = loadBookmarks();
+    const driveTimeCache = new Map();
 
     function loadBookmarks() {
       try {
@@ -538,7 +544,22 @@
     function loadSavedUserLocation() { try { const p = JSON.parse(localStorage.getItem(USER_LOC_STORAGE_KEY) || "null"); return Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? p : null; } catch { return null; } }
     const updateLocationButtonUI = () => { const b = document.getElementById("locBtn"); b.textContent = userLocation ? "📍 내 위치 적용됨" : `📍 ${SEOUL_BASE_LOC.name} 기준`; b.classList.toggle("active-loc", Boolean(userLocation)); };
     const calcDistanceKm = (a, b, c, d) => { const R = 6371, r = x => (x * Math.PI) / 180; const k = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return R * 2 * Math.atan2(Math.sqrt(k), Math.sqrt(1 - k)); };
-    const getDriveHours = s => { const base = userLocation || SEOUL_BASE_LOC; return Math.max(0.2, Number(((calcDistanceKm(base.lat, base.lon, s.lat, s.lon) * 1.25) / 65).toFixed(1))); };
+    const getDriveHours = s => { const base = userLocation || SEOUL_BASE_LOC; return Math.max(0.2, Number(((calcDistanceKm(base.lat, base.lon, s.lat, s.lon) * 1.25) / 80).toFixed(1))); };
+
+    async function fetchRealtimeDriveHours(loc) {
+      const base = userLocation || SEOUL_BASE_LOC;
+      const origin = `${base.lon},${base.lat}`;
+      const goal = `${loc.lon},${loc.lat}`;
+      const key = `${origin}->${goal}`;
+      const cached = driveTimeCache.get(key);
+      if (cached && Date.now() - cached.ts < 20 * 60 * 1000) return cached.data;
+
+      const res = await fetch(`${DRIVE_TIME_ENDPOINT}?origin=${encodeURIComponent(origin)}&goal=${encodeURIComponent(goal)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("drive-time failed");
+      const data = await res.json();
+      driveTimeCache.set(key, { ts: Date.now(), data });
+      return data;
+    }
 
     function requestUserLocation() {
       const btn = document.getElementById("locBtn");
@@ -806,7 +827,7 @@
       if (!activeRegion) {
         g.style.display = "grid";
         m.classList.remove("active");
-        g.replaceChildren(el("div", "empty-region-guide", "지역 탭(강원·경북·울산·부산·충남)을 선택하면 스팟이 표시됩니다."));
+        g.replaceChildren(el("div", "empty-region-guide", "지역 탭(강원·울진·경북·울산·부산·충남)을 선택하면 스팟이 표시됩니다."));
         return;
       }
       if (activeRegion === "map") { g.style.display = "none"; m.classList.add("active"); initAndRenderMap(); }
@@ -872,7 +893,19 @@
       const heroBias = document.getElementById("heroBias");
       heroBias.className = `tag ${loc.bias.css}`;
       heroBias.textContent = loc.bias.label;
-      document.getElementById("heroReason").textContent = loc.decision.reason;
+
+      const originLabel = userLocation ? "내 위치" : SEOUL_BASE_LOC.name;
+      const heroReasonEl = document.getElementById("heroReason");
+      heroReasonEl.textContent = loc.decision.reason;
+
+      fetchRealtimeDriveHours(loc)
+        .then(info => {
+          if (activeModalSpot?.id !== loc.id || !Number.isFinite(Number(info?.durationHours))) return;
+          const tail = loc.decision.reason.includes("·") ? loc.decision.reason.split("·").slice(-1)[0].trim() : loc.decision.reason;
+          const distText = Number.isFinite(Number(info?.distanceKm)) ? ` (${info.distanceKm}km)` : "";
+          heroReasonEl.textContent = `${originLabel} 실시간 약 ${info.durationHours}h${distText} · ${tail}`;
+        })
+        .catch(() => {});
 
       document.getElementById("mWave").textContent = `${loc.wave}m`;
       document.getElementById("mPeriod").textContent = `${loc.period}s`;
