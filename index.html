@@ -1,3 +1,4 @@
+서울 기준(SEOUL_BASE_LOC 37.5665, 126.9780)으로 통일된 전체 HTML 코드입니다. 기존 구조와 기능(기상 특보 배너, 지역 탭, 지도, 주간 예보, 3시간 모달, 당겨서 새로고침, 자동 갱신)은 그대로 유지했습니다.
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -191,35 +192,17 @@
     .modal-alert-box.danger { color: #fee2e2; background: rgba(239, 68, 68, 0.18); border-color: rgba(248, 113, 113, 0.6); }
     .modal-alert-box.visible { display: block; }
 
-    /* 기상특보 지역 필터 칩 */
     .alert-region-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
     }
     .alert-region-chip {
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      border: 1px solid rgba(251, 191, 36, 0.55);
-      background: rgba(15, 32, 39, 0.65);
-      color: #fef3c7;
-      cursor: pointer;
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      border: 1px solid rgba(251, 191, 36, 0.55); background: rgba(15, 32, 39, 0.65);
+      color: #fef3c7; cursor: pointer;
     }
-    .alert-region-chip.danger {
-      border-color: rgba(248, 113, 113, 0.65);
-      color: #fee2e2;
-    }
-    .alert-region-chip.active {
-      background: #fbbf24;
-      color: #0f2027;
-    }
-    .alert-region-chip.danger.active {
-      background: #f87171;
-      color: #0f2027;
-    }
+    .alert-region-chip.danger { border-color: rgba(248, 113, 113, 0.65); color: #fee2e2; }
+    .alert-region-chip.active { background: #fbbf24; color: #0f2027; }
+    .alert-region-chip.danger.active { background: #f87171; color: #0f2027; }
 
     .close-btn { background: rgba(255,255,255,0.15); border: none; color: #fff; padding: 6px 12px; border-radius: 10px; cursor: pointer; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -346,6 +329,7 @@
     const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
     const MIN_REFRESH_GAP_MS = 10 * 1000;
     const PTR_THRESHOLD_PX = 75;
+    const SEOUL_BASE_LOC = Object.freeze({ name: "서울", lat: 37.5665, lon: 126.9780 });
 
     const REGION_LABELS = {
       gangwon: "강원",
@@ -382,9 +366,9 @@
 
     const syncActiveTabUI = () => document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.region === activeRegion));
     function loadSavedUserLocation() { try { const p = JSON.parse(localStorage.getItem(USER_LOC_STORAGE_KEY) || "null"); return Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? p : null; } catch { return null; } }
-    const updateLocationButtonUI = () => { const b = document.getElementById("locBtn"); b.textContent = userLocation ? "📍 내 위치 적용됨" : "📍 청주 기준"; b.classList.toggle("active-loc", Boolean(userLocation)); };
+    const updateLocationButtonUI = () => { const b = document.getElementById("locBtn"); b.textContent = userLocation ? "📍 내 위치 적용됨" : `📍 ${SEOUL_BASE_LOC.name} 기준`; b.classList.toggle("active-loc", Boolean(userLocation)); };
     const calcDistanceKm = (a, b, c, d) => { const R = 6371, r = x => (x * Math.PI) / 180; const k = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return R * 2 * Math.atan2(Math.sqrt(k), Math.sqrt(1 - k)); };
-    const getDriveHours = s => userLocation ? Math.max(0.2, Number(((calcDistanceKm(userLocation.lat, userLocation.lon, s.lat, s.lon) * 1.25) / 65).toFixed(1))) : s.driveHours;
+    const getDriveHours = s => { const base = userLocation || SEOUL_BASE_LOC; return Math.max(0.2, Number(((calcDistanceKm(base.lat, base.lon, s.lat, s.lon) * 1.25) / 65).toFixed(1))); };
 
     function requestUserLocation() {
       const btn = document.getElementById("locBtn");
@@ -393,7 +377,7 @@
       btn.textContent = "📍 확인 중...";
       navigator.geolocation.getCurrentPosition(
         pos => { userLocation = { lat: pos.coords.latitude, lon: pos.coords.longitude }; localStorage.setItem(USER_LOC_STORAGE_KEY, JSON.stringify(userLocation)); updateLocationButtonUI(); loadData({ includeModal: true }); },
-        () => { updateLocationButtonUI(); alert("위치 권한이 없어 청주 기준으로 계산합니다."); },
+        () => { updateLocationButtonUI(); alert(`위치 권한이 없어 ${SEOUL_BASE_LOC.name} 기준으로 계산합니다.`); },
         { enableHighAccuracy: false, timeout: 8000 }
       );
     }
@@ -457,7 +441,7 @@
     }
 
     function evaluateDeparture(spot, waveH, waveP, windS, bias, score) {
-      const h = getDriveHours(spot), o = userLocation ? "내 위치" : "청주";
+      const h = getDriveHours(spot), o = userLocation ? "내 위치" : SEOUL_BASE_LOC.name;
       if (score < 0) return { label: "데이터 없음", css: "decision-pass", dot: "dot-pass", reason: "예보를 불러오지 못했습니다." };
       if (score >= 60 && bias !== "Onshore") return { label: "🟢 지금 출발", css: "decision-go", dot: "dot-go", reason: `${o} ${h}h 대비 양호` };
       if (score >= 35 && !(bias === "Onshore" && windS >= 7)) return { label: "🟡 조건 확인", css: "decision-wait", dot: "dot-wait", reason: `${o} ${h}h · 3시간 뒤 바람 재확인` };
@@ -783,3 +767,4 @@
   </script>
 </body>
 </html>
+
