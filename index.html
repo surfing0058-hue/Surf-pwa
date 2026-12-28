@@ -122,7 +122,6 @@
       display: flex; flex-direction: column; justify-content: space-between; min-height: 118px;
     }
     .card:active { transform: scale(0.97); }
-    .card.expanded { grid-column: 1 / -1; border-color: rgba(56, 189, 248, 0.45); }
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
     .name { font-size: 18px; font-weight: 800; color: #f8fafc; }
     .sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
@@ -141,36 +140,6 @@
     .dot-go { background: #34d399; }
     .dot-wait { background: #fbbf24; }
     .dot-pass { border: 1.5px solid rgba(248, 113, 113, 0.7); background: transparent; }
-
-    .card-hourly {
-      display: none;
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
-    }
-    .card.expanded .card-hourly { display: grid; }
-    .card-hourly-slot {
-      background: rgba(9, 21, 27, 0.72);
-      border-radius: 10px;
-      padding: 7px 4px;
-      text-align: center;
-      font-size: 11px;
-    }
-    .card-hourly-wave {
-      font-weight: 800;
-      color: #38bdf8;
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-    .card-detail-hint {
-      grid-column: 1 / -1;
-      text-align: right;
-      font-size: 11px;
-      color: #94a3b8;
-      margin-top: 2px;
-    }
 
     #mapView { display: none; width: 100%; height: 460px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14); }
     #mapView.active { display: block; }
@@ -219,23 +188,40 @@
       overflow: hidden; margin-bottom: 16px; background: #091318;
       border: 1px solid rgba(255, 255, 255, 0.09);
     }
-    .cam-box.has-credit { margin-bottom: 0; border-radius: 12px 12px 0 0; }
+    .cam-box.has-credit {
+      margin-bottom: 0;
+      border-radius: 12px 12px 0 0;
+    }
     .cam-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .cam-iframe { width: 100%; height: 100%; border: 0; display: none; background: #000; }
+    .cam-iframe {
+      width: 100%; height: 100%; border: 0; display: none; background: #000;
+    }
     .cam-box.is-live-embed .cam-img { display: none; }
     .cam-box.is-live-embed .cam-iframe { display: block; }
     .cam-box.is-live-embed .cam-top-bar,
     .cam-box.is-live-embed .cam-bottom-bar { display: none; }
 
     .cam-credit-bar {
-      display: none; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 7px 11px; margin-bottom: 16px; font-size: 11px; color: #94a3b8;
-      background: #13252e; border: 1px solid rgba(255, 255, 255, 0.09);
-      border-top: 0; border-radius: 0 0 12px 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 11px;
+      margin-bottom: 16px;
+      font-size: 11px;
+      color: #94a3b8;
+      background: #13252e;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-top: 0;
+      border-radius: 0 0 12px 12px;
     }
     .cam-credit-bar.show { display: flex; }
     .cam-credit-links { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .cam-credit-links a { color: #38bdf8; text-decoration: none; font-weight: 700; }
+    .cam-credit-links a {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 700;
+    }
     .cam-credit-links a:hover { text-decoration: underline; }
 
     .cam-top-bar {
@@ -619,7 +605,6 @@
     let isRefreshing = false, lastUpdatedAt = 0, autoRefreshTimer = null, camClockTimer = null, camPaused = false;
     let bookmarkedIds = loadBookmarks();
     const driveTimeCache = new Map();
-    const spotHourlyCache = new Map();
 
     function loadBookmarks() { try { const a = JSON.parse(localStorage.getItem(BOOKMARKS_STORAGE_KEY) || "[]"); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } }
     function saveBookmarks() { localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(Array.from(bookmarkedIds))); }
@@ -936,29 +921,6 @@
       else { g.style.display = "grid"; m.classList.remove("active"); renderCards(); }
     }
 
-    async function fetchSpotHourly(item) {
-      const hit = spotHourlyCache.get(item.id);
-      if (hit && Date.now() - hit.ts < 15 * 60 * 1000) return hit.slots;
-      const [mRes, wRes] = await Promise.all([
-        fetchJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${item.lat}&longitude=${item.lon}&hourly=wave_height&timezone=Asia%2FSeoul&forecast_days=2`),
-        fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${item.lat}&longitude=${item.lon}&hourly=weather_code&timezone=Asia%2FSeoul&forecast_days=2`)
-      ]);
-      const times = mRes.hourly?.time || [], waves = mRes.hourly?.wave_height || [], codes = wRes.hourly?.weather_code || [];
-      const now = new Date(), slots = [];
-      for (let i = 0; i < times.length && slots.length < 4; i += 3) {
-        const t = new Date(times[i]);
-        if (Number.isNaN(t.getTime()) || t < now) continue;
-        const offsetH = Math.max(1, Math.round((t.getTime() - now.getTime()) / 3600000));
-        slots.push({
-          label: `+${offsetH}h`,
-          icon: getWeatherInfo(codes[i]).icon,
-          wave: waves[i] != null ? `${safeNumber(waves[i], 1)}m` : "-"
-        });
-      }
-      spotHourlyCache.set(item.id, { ts: Date.now(), slots });
-      return slots;
-    }
-
     function renderCards() {
       const c = document.getElementById("cards"); c.replaceChildren();
       cachedResults.filter(i => i.region === activeRegion).forEach(item => {
@@ -969,37 +931,8 @@
         const bottom = el("div", "card-bottom"), waveGroup = el("div", "card-wave-group");
         waveGroup.append(el("div", "wave", `${item.wave}m`), el("span", "card-wx", `${item.wx.icon} ${item.airTemp}°`));
         bottom.append(waveGroup, el("span", `status-dot ${item.decision.dot}`));
-
-        const hourlyBox = el("div", "card-hourly");
-        card.append(top, bottom, hourlyBox);
-
-        card.addEventListener("click", async () => {
-          renderWeeklyForecast(item);
-          const alreadyOpen = card.classList.contains("expanded");
-          if (alreadyOpen) {
-            openHourly(item);
-            return;
-          }
-          document.querySelectorAll("#cards .card.expanded").forEach(elCard => elCard.classList.remove("expanded"));
-          card.classList.add("expanded");
-          hourlyBox.replaceChildren(el("div", "card-hourly-slot", "로딩 중..."));
-          try {
-            const slots = await fetchSpotHourly(item);
-            hourlyBox.replaceChildren();
-            if (!slots.length) {
-              hourlyBox.appendChild(el("div", "card-hourly-slot", "예보 없음"));
-            } else {
-              slots.forEach(s => {
-                const slot = el("div", "card-hourly-slot");
-                slot.append(el("div", "", `${s.label} ${s.icon}`), el("div", "card-hourly-wave", s.wave));
-                hourlyBox.appendChild(slot);
-              });
-            }
-            hourlyBox.appendChild(el("div", "card-detail-hint", "한 번 더 누르면 상세 모달 ›"));
-          } catch {
-            hourlyBox.replaceChildren(el("div", "card-hourly-slot", "불러오기 실패"));
-          }
-        });
+        card.append(top, bottom);
+        card.addEventListener("click", () => { renderWeeklyForecast(item); openHourly(item); });
         c.appendChild(card);
       });
     }
